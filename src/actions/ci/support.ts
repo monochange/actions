@@ -145,7 +145,9 @@ function formatAnnotation(annotation: ParsedAnnotation): string {
 }
 
 function neutralizeCommandLine(line: string): string {
-  return line.replace(/^(\s*)::/u, '$1: :').replace(/##\[/gu, '# #[');
+  // .NET `char.IsWhiteSpace` (used by actions/runner `TrimStart()`) includes
+  // U+0085 (NEL), which JavaScript's `\s` omits.
+  return line.replace(/^([\s\u0085]*)::/u, '$1: :').replace(/##\[/gu, '# #[');
 }
 
 function extractErrorCommandMessage(stderr: string): string | undefined {

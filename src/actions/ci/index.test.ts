@@ -253,6 +253,8 @@ describe('runCi decide', () => {
       stderr: [
         '::stop-commands::x',
         '  ::add-mask::x',
+        '\u0085::stop-commands::nel',
+        '\u00A0::add-mask::nbsp',
         '::set-output name=decisions::{}',
         '::save-state name=k::v',
         '::unterminated',
@@ -274,6 +276,8 @@ describe('runCi decide', () => {
     expect(lines).toEqual([
       ': :stop-commands::x',
       '  : :add-mask::x',
+      '\u0085: :stop-commands::nel',
+      '\u00A0: :add-mask::nbsp',
       ': :set-output name=decisions::{}',
       ': :save-state name=k::v',
       ': :unterminated',
@@ -289,7 +293,7 @@ describe('runCi decide', () => {
     ]);
 
     for (const line of lines.slice(0, -3)) {
-      expect(line.trimStart().startsWith('::')).toBe(false);
+      expect(line.replace(/^[\s\u0085]+/u, '').startsWith('::')).toBe(false);
       expect(line).not.toContain('##[');
       expect(line).not.toContain('\r');
     }

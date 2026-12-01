@@ -21693,7 +21693,7 @@ function formatAnnotation(annotation) {
 	return `::${annotation.properties === "" ? annotation.command : `${annotation.command} ${annotation.properties}`}::${safeData}`;
 }
 function neutralizeCommandLine(line) {
-	return line.replace(/^(\s*)::/u, "$1: :").replace(/##\[/gu, "# #[");
+	return line.replace(/^([\s\u0085]*)::/u, "$1: :").replace(/##\[/gu, "# #[");
 }
 function extractErrorCommandMessage(stderr) {
 	const messages = [];
