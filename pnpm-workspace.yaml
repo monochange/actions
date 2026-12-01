@@ -1,6 +1,9 @@
 packages:
   - .
 
+# TODO: bump the pinned `@monochange/cli` devDependency in `package.json` (and
+# the pinned versions below) once a monochange release containing
+# https://github.com/monochange/monochange/pull/926 is published.
 minimumReleaseAgeExclude:
   - '@monochange/cli-darwin-arm64@0.21.1'
   - '@monochange/cli-darwin-x64@0.21.1'

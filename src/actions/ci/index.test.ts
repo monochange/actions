@@ -209,17 +209,140 @@ describe('runCi decide', () => {
     );
   });
 
-  it('fails open with run-all outputs when the CLI exits non-zero', async () => {
+  it('forwards stderr lines including workflow commands on exit 0 without printing twice', async () => {
+    setInputs({ mode: 'decide', 'on-error': 'run-all' });
+    mockExec.mockResolvedValue({
+      exitCode: 0,
+      stderr: [
+        '::warning::[ci].provider is deprecated',
+        '::error title=monochange ci decide::git diff failed: missing base',
+        'monochange ci decide failed; falling back to --on-error run-all (default-skip jobs will be skipped)',
+        '',
+      ].join('\n'),
+      stdout: [
+        'decisions={"docs":false,"test-windows":true}',
+        'affected-packages=[]',
+        'run-all=false',
+      ].join('\n'),
+    });
+
+    await runCi();
+
+    expect(mockCore.info.mock.calls).toEqual([
+      ['::warning::[ci].provider is deprecated'],
+      ['::error title=monochange ci decide::git diff failed: missing base'],
+      [
+        'monochange ci decide failed; falling back to --on-error run-all (default-skip jobs will be skipped)',
+      ],
+    ]);
+    expect(mockCore.error).not.toHaveBeenCalled();
+    expect(mockCore.setOutput).toHaveBeenCalledWith(
+      'decisions',
+      '{"docs":false,"test-windows":true}',
+    );
+    expect(mockCore.setOutput).toHaveBeenCalledWith('run-all', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+  });
+
+  it('fails open with run-all outputs and new wording when the CLI exits non-zero', async () => {
     setInputs({ mode: 'decide', 'on-error': 'run-all' });
     mockExec.mockResolvedValue({ exitCode: 1, stderr: 'provider exploded', stdout: '' });
 
     await runCi();
 
-    expect(mockCore.error).toHaveBeenCalledWith(expect.stringContaining('provider exploded'));
+    expect(mockCore.info.mock.calls).toEqual([['provider exploded']]);
+    expect(mockCore.error).toHaveBeenCalledTimes(1);
+    expect(mockCore.error).toHaveBeenCalledWith(
+      'monochange ci decide did not produce usable outputs (provider exploded); default-run jobs will run and default-skip jobs stay skipped.',
+    );
     expect(mockCore.setOutput).toHaveBeenCalledWith('decisions', '{}');
     expect(mockCore.setOutput).toHaveBeenCalledWith('affected-packages', '[]');
     expect(mockCore.setOutput).toHaveBeenCalledWith('run-all', 'true');
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+  });
+
+  it('emits one readable annotation without nested ::error:: when a non-zero exit includes a workflow error command', async () => {
+    setInputs({ mode: 'decide', 'on-error': 'run-all' });
+    mockExec.mockResolvedValue({
+      exitCode: 1,
+      stderr: [
+        '▶ Loading workspace configuration',
+        '::warning::legacy config key',
+        '::error title=monochange ci decide::failed to parse monochange.toml%0D%0Aline 1: 100%25 invalid',
+        'monochange ci decide failed; falling back to --on-error run-all (default-skip jobs will be skipped)',
+        'error[config.invalid]: failed to parse monochange.toml',
+      ].join('\n'),
+      stdout: '',
+    });
+
+    await runCi();
+
+    expect(mockCore.info.mock.calls).toEqual([
+      ['▶ Loading workspace configuration'],
+      ['::warning::legacy config key'],
+      [
+        'monochange ci decide failed; falling back to --on-error run-all (default-skip jobs will be skipped)',
+      ],
+      ['error[config.invalid]: failed to parse monochange.toml'],
+    ]);
+    expect(mockCore.error).toHaveBeenCalledTimes(1);
+    const annotation = mockCore.error.mock.calls[0]?.[0];
+    expect(annotation).toBe(
+      'monochange ci decide did not produce usable outputs (failed to parse monochange.toml\r\nline 1: 100% invalid); default-run jobs will run and default-skip jobs stay skipped.',
+    );
+    expect(String(annotation)).not.toContain('::error');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('decisions', '{}');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('affected-packages', '[]');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('run-all', 'true');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+  });
+
+  it('falls back cleanly when a non-zero exit has an empty ::error:: command', async () => {
+    setInputs({ mode: 'decide', 'on-error': 'run-all' });
+    mockExec.mockResolvedValue({
+      exitCode: 1,
+      stderr: '::error::\n::warning::ignored\n',
+      stdout: '',
+    });
+
+    await runCi();
+
+    expect(mockCore.info.mock.calls).toEqual([['::warning::ignored']]);
+    expect(mockCore.error).toHaveBeenCalledTimes(1);
+    expect(mockCore.error).toHaveBeenCalledWith(
+      'monochange ci decide did not produce usable outputs (exit code 1); default-run jobs will run and default-skip jobs stay skipped.',
+    );
+  });
+
+  it('never leaks masked secrets or the command line when forwarding stderr', async () => {
+    setInputs({
+      'api-key': 'secret-api-key-value',
+      'auth-token': 'secret-auth-token-value',
+      mode: 'decide',
+      'on-error': 'run-all',
+      provider: 'opencode-go',
+    });
+    mockExec.mockResolvedValue({
+      exitCode: 0,
+      stderr: 'warning: using fallback graph verdict\n',
+      stdout: DECIDE_STDOUT,
+    });
+
+    await runCi();
+
+    expect(mockCore.setSecret).toHaveBeenCalledWith('secret-api-key-value');
+    expect(mockCore.setSecret).toHaveBeenCalledWith('secret-auth-token-value');
+    const emitted = [
+      ...mockCore.info.mock.calls.flat(),
+      ...mockCore.error.mock.calls.flat(),
+      ...mockCore.setOutput.mock.calls.flat(),
+    ].map(String);
+    for (const line of emitted) {
+      expect(line).not.toContain('secret-api-key-value');
+      expect(line).not.toContain('secret-auth-token-value');
+      expect(line).not.toContain('--api-key');
+      expect(line).not.toContain('--token');
+    }
   });
 
   it('fails open when the CLI exits zero with unparsable outputs', async () => {
@@ -383,17 +506,66 @@ describe('runCi verify', () => {
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
   });
 
-  it('fails the step when a verify command exits non-zero', async () => {
+  it('forwards stderr on exit 0 for verify without printing twice and without leaking secrets', async () => {
+    setInputs({
+      'auth-token': 'verify-secret-token',
+      decisions: JSON.stringify({ 'test-windows': true }),
+      mode: 'verify',
+      needs: JSON.stringify({ 'test-windows': { result: 'success' } }),
+    });
+    mockExec.mockResolvedValue({
+      exitCode: 0,
+      stderr: 'warning: legacy [ci] key\n::warning::check your config\n',
+      stdout: 'recorded\n',
+    });
+
+    await runCi();
+
+    expect(mockCore.setSecret).toHaveBeenCalledWith('verify-secret-token');
+    expect(mockCore.info.mock.calls).toEqual([
+      ['warning: legacy [ci] key'],
+      ['::warning::check your config'],
+      ['recorded'],
+    ]);
+    for (const line of mockCore.info.mock.calls.flat().map(String)) {
+      expect(line).not.toContain('verify-secret-token');
+      expect(line).not.toContain('--token');
+    }
+  });
+
+  it('skips logging empty verify stdout while still forwarding stderr', async () => {
     setInputs({
       decisions: JSON.stringify({ 'test-windows': true }),
       mode: 'verify',
       needs: JSON.stringify({ 'test-windows': { result: 'success' } }),
     });
-    mockExec.mockResolvedValue({ exitCode: 1, stderr: 'memory is locked', stdout: '' });
+    mockExec.mockResolvedValue({
+      exitCode: 0,
+      stderr: 'warning: nothing on stdout\n',
+      stdout: '   \n',
+    });
+
+    await runCi();
+
+    expect(mockCore.info.mock.calls).toEqual([['warning: nothing on stdout']]);
+  });
+
+  it('fails the step when a verify command exits non-zero and forwards stderr once', async () => {
+    setInputs({
+      decisions: JSON.stringify({ 'test-windows': true }),
+      mode: 'verify',
+      needs: JSON.stringify({ 'test-windows': { result: 'success' } }),
+    });
+    mockExec.mockResolvedValue({
+      exitCode: 1,
+      stderr: '::warning::stale ledger\nmemory is locked',
+      stdout: '',
+    });
 
     await expect(runCi()).rejects.toThrow(
       'monochange ci verify failed for `test-windows`: memory is locked',
     );
+    expect(mockCore.info.mock.calls).toEqual([['::warning::stale ledger'], ['memory is locked']]);
   });
 
   it('does nothing when the gate produced no decisions', async () => {
@@ -457,11 +629,41 @@ describe('runCi check', () => {
     expect(mockExec).toHaveBeenCalledWith('monochange', ['ci', 'check'], { cwd: '.' });
   });
 
+  it('forwards stderr on exit 0 for check without printing twice', async () => {
+    setInputs({ mode: 'check' });
+    mockExec.mockResolvedValue({
+      exitCode: 0,
+      stderr: 'warning: [ci].provider is deprecated\n',
+      stdout: 'ci configuration valid\n',
+    });
+
+    await runCi();
+
+    expect(mockCore.info.mock.calls).toEqual([
+      ['warning: [ci].provider is deprecated'],
+      ['ci configuration valid'],
+    ]);
+  });
+
+  it('skips logging empty check stdout while still forwarding stderr', async () => {
+    setInputs({ mode: 'check' });
+    mockExec.mockResolvedValue({
+      exitCode: 0,
+      stderr: 'warning: quiet check\n',
+      stdout: '',
+    });
+
+    await runCi();
+
+    expect(mockCore.info.mock.calls).toEqual([['warning: quiet check']]);
+  });
+
   it('fails the step with stderr when the check exits non-zero', async () => {
     setInputs({ mode: 'check' });
     mockExec.mockResolvedValue({ exitCode: 1, stderr: 'ci check found 2 problems', stdout: '' });
 
     await expect(runCi()).rejects.toThrow('monochange ci check failed: ci check found 2 problems');
+    expect(mockCore.info.mock.calls).toEqual([['ci check found 2 problems']]);
   });
 
   it('falls back to stdout and then the exit code for a check failure', async () => {

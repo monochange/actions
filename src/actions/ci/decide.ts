@@ -4,7 +4,7 @@ import { exec, type ExecResult } from '../../shared/exec';
 import { safeJsonParse } from '../../shared/json';
 import type { CiGitHubContext } from './github-context';
 import type { CiInputs } from './inputs';
-import { errorMessage, failureDetail, isRecord, pushValue } from './support';
+import { errorMessage, failureDetail, forwardStderr, isRecord, pushValue } from './support';
 
 interface DecideOutputs {
   affectedPackages: string;
@@ -39,11 +39,13 @@ export async function runDecide(
   const outputs = result.exitCode === 0 ? parseDecideOutputs(result.stdout) : undefined;
 
   if (outputs === undefined) {
+    forwardStderr(result.stderr, { omitErrorCommands: true });
     handleDecideFailure(inputs, failureDetail(result));
 
     return;
   }
 
+  forwardStderr(result.stderr);
   core.setOutput('decisions', outputs.decisions);
   core.setOutput('affected-packages', outputs.affectedPackages);
   core.setOutput('run-all', outputs.runAll);
@@ -53,14 +55,15 @@ export async function runDecide(
 /**
  * Apply `on-error` after a decide failure.
  *
- * `run-all` fails open: the gate runs every job and exits successfully because
- * GitHub skips dependent jobs when a gate fails, and a skipped required check
- * counts as passing. `fail` keeps the failure loud.
+ * `run-all` fails open: it sets `decisions={}` and `run-all=true` and exits
+ * successfully so default-run jobs run and default-skip jobs stay skipped,
+ * because GitHub skips dependent jobs when a gate fails and a skipped required
+ * check counts as passing. `fail` keeps the failure loud.
  */
 function handleDecideFailure(inputs: CiInputs, detail: string): void {
   if (inputs.onError === 'run-all') {
     core.error(
-      `monochange ci decide did not produce usable outputs (${detail}); running every job.`,
+      `monochange ci decide did not produce usable outputs (${detail}); default-run jobs will run and default-skip jobs stay skipped.`,
     );
     setRunAllOutputs();
 

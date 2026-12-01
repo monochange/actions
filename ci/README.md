@@ -37,6 +37,7 @@ always = false
 
 [ci.jobs.docs]
 paths = ["docs/**"]
+default = "skip"
 ```
 
 See the [configuration guide](https://monochange.github.io/monochange/guide/configuration/#ci-gatekeeper) for the full rule semantics, including dependency propagation, learned rules, and unowned changes.
@@ -65,8 +66,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .monochange/ci-memory.json
-          key: monochange-ci-memory-${{ github.run_id }}
-          restore-keys: monochange-ci-memory-
+          key: monochange-ci-memory-verified-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: monochange-ci-memory-verified-
       - name: Decide which jobs run
         id: decide
         uses: monochange/actions/ci@v0
@@ -77,10 +78,18 @@ jobs:
           on-error: run-all
           auth-token: ${{ secrets.MONOCHANGE_CI_TOKEN }}
           require-auth: 'false'
+      - name: Save gate CI memory
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: .monochange/ci-memory.json
+          key: monochange-ci-memory-gate-${{ github.run_id }}-${{ github.run_attempt }}
 
   test-windows:
     needs: gate
-    if: needs.gate.outputs.run-all == 'true' || fromJSON(needs.gate.outputs.decisions)['test-windows']
+    if: >-
+      !cancelled()
+      && (needs.gate.result != 'success' || needs.gate.outputs.run-all == 'true' || fromJSON(needs.gate.outputs.decisions)['test-windows'])
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -88,7 +97,10 @@ jobs:
 
   docs:
     needs: gate
-    if: needs.gate.outputs.run-all == 'true' || fromJSON(needs.gate.outputs.decisions)['docs']
+    if: >-
+      !cancelled()
+      && needs.gate.result == 'success'
+      && fromJSON(needs.gate.outputs.decisions)['docs']
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -116,12 +128,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Restore CI memory
+      - name: Restore gate CI memory
         uses: actions/cache/restore@v4
         with:
           path: .monochange/ci-memory.json
-          key: monochange-ci-memory-${{ github.run_id }}
-          restore-keys: monochange-ci-memory-
+          key: monochange-ci-memory-gate-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            monochange-ci-memory-gate-${{ github.run_id }}-
+            monochange-ci-memory-verified-
       - name: Verify gated jobs
         uses: monochange/actions/ci@v0
         with:
@@ -134,13 +148,13 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: .monochange/ci-memory.json
-          key: monochange-ci-memory-${{ github.run_id }}
+          key: monochange-ci-memory-verified-${{ github.run_id }}-${{ github.run_attempt }}
 ```
 
 Notes:
 
 - `fetch-depth: 0` gives the gate the history it needs to diff `HEAD^1` or `github.event.before` against `HEAD`.
-- The memory cache key is unique per run so `actions/cache/save` can always write, while `restore-keys` picks up the newest snapshot from earlier runs. Only the `push` verification job saves, so PRs read memory without mutating it.
+- On pushes to the default branch, `gate` saves its ledger snapshot under `monochange-ci-memory-gate-${{ github.run_id }}-${{ github.run_attempt }}` and `ci-verify` restores that exact snapshot (falling back to `monochange-ci-memory-gate-${{ github.run_id }}-` on partial re-runs and `monochange-ci-memory-verified-` otherwise) so `verify` sees the commit's `would_run` records. `ci-verify` then saves the updated ledger under `monochange-ci-memory-verified-${{ github.run_id }}-${{ github.run_attempt }}`, which future `gate` runs restore via `monochange-ci-memory-verified-`. Separate `gate`/`verified` prefixes plus `run_id` and `run_attempt` prevent immutable cache-key collisions, and PR runs read memory without ever writing the cache.
 - The workflow job ids (`test-windows`, `docs`) must match the `[ci.jobs.*]` ids. The gate job itself uses a different id so `verify` ignores it.
 - `ci check` validates that every configured job is referenced by a scanned workflow and that every referenced id is configured. Pass each workflow that contains gated jobs.
 
@@ -150,15 +164,30 @@ Notes:
 
 - `decisions`: JSON object mapping every evaluated job id to `true` or `false`, passed through verbatim from the CLI.
 - `affected-packages`: JSON array of affected package ids.
-- `run-all`: `true` when every job runs.
+- `run-all`: `true` only for whole-run triggers (such as `[ci.run_everything]`), or when the action itself fails open with `on-error: run-all`.
 
-Gate a job with:
+Gate each downstream job with the `if:` expression matching its effective `default`:
+
+- `default = "run"` (and `always = true`) jobs — fail open when the gate fails:
 
 ```yaml
-if: needs.gate.outputs.run-all == 'true' || fromJSON(needs.gate.outputs.decisions)['test-windows']
+if: >-
+  !cancelled()
+  && (needs.gate.result != 'success' || needs.gate.outputs.run-all == 'true' || fromJSON(needs.gate.outputs.decisions)['test-windows'])
 ```
 
-Do not rely on `decisions['test-windows']` alone when `on-error: run-all` is set. If the CLI cannot run at all (spawn failure or unparsable output), the action fails open with `run-all=true` and `decisions={}` so the gate still runs every job. GitHub treats a skipped required check as passing, so the `run-all` clause is what keeps a broken gate from silently skipping tests.
+- `default = "skip"` jobs — stay skipped when the gate fails:
+
+```yaml
+if: >-
+  !cancelled()
+  && needs.gate.result == 'success'
+  && fromJSON(needs.gate.outputs.decisions)['docs']
+```
+
+Include `!cancelled()` because GitHub implicitly wraps job `if:` expressions without a status-check function in `success() && (...)`.
+
+Do not rely on `decisions['test-windows']` alone when `on-error: run-all` is set. If the CLI fails after loading `monochange.toml`, it exits `0` with `run-all=false`, `default = "run"` jobs set to `true`, and `default = "skip"` jobs set to `false` (while forwarding its error annotation and fallback notice). If the CLI cannot run at all (spawn failure, unloadable `monochange.toml`, or unparsable output), the action fails open with `run-all=true` and `decisions={}` so `default = "run"` jobs still run and `default = "skip"` jobs stay skipped. GitHub treats a skipped required check as passing, so the `needs.gate.result != 'success'` and `run-all` clauses keep a broken gate from silently skipping required tests.
 
 With `on-error: fail`, a decide failure fails the gate step instead.
 
@@ -189,7 +218,7 @@ For every `needs` entry whose id appears in `decisions`, it calls:
 monochange ci verify --job <id> --conclusion <success|failure|skipped> --commit <sha> --branch <branch> --prior-decision <y|n>
 ```
 
-`cancelled` jobs and job ids the gate did not evaluate are skipped. Run verification on `push` to the default branch with `always()` (plus a successful gate) so failures and skips are recorded, then save `.monochange/ci-memory.json` with `actions/cache/save`.
+`cancelled`, `skipped`, and unconfigured jobs are skipped. Run verification on `push` to the default branch with `always()` (plus a successful gate) after restoring the `gate` job's ledger snapshot so `verify` has the commit's `would_run` record, then save the verified `.monochange/ci-memory.json` under the `monochange-ci-memory-verified-*` key.
 
 ## Authentication and provider overrides
 

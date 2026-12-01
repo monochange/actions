@@ -4,7 +4,7 @@ import { exec } from '../../shared/exec';
 import { safeJsonParse } from '../../shared/json';
 import type { CiGitHubContext } from './github-context';
 import type { CiInputs } from './inputs';
-import { failureDetail, isRecord, pushValue } from './support';
+import { failureDetail, forwardStderr, isRecord, pushValue } from './support';
 
 export type VerifyConclusion = 'failure' | 'skipped' | 'success';
 
@@ -43,10 +43,16 @@ export async function runVerify(
     );
 
     if (result.exitCode !== 0) {
+      forwardStderr(result.stderr, { omitErrorCommands: true });
+
       throw new Error(`monochange ci verify failed for \`${job.jobId}\`: ${failureDetail(result)}`);
     }
 
-    core.info(result.stdout.trim());
+    forwardStderr(result.stderr);
+
+    if (result.stdout.trim() !== '') {
+      core.info(result.stdout.trim());
+    }
   }
 
   core.setOutput('result', 'success');

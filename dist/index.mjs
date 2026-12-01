@@ -21614,11 +21614,31 @@ async function runCheck$1() {
 }
 
 // src/actions/ci/support.ts
+const ERROR_COMMAND_PATTERN = /^::error(?: .*?)?::(.*)$/u;
+const WORKFLOW_COMMAND_PATTERN = /^::[a-z-]+(?: .*?)?::/u;
 function pushValue(args, flag, value) {
 	if (value !== "") args.push(flag, value);
 }
+/**
+* Forward CLI stderr lines to stdout via `core.info`.
+*
+* The GitHub Actions runner parses workflow commands (`::error`, `::warning`,
+* etc.) from stdout, matching `@actions/core`. Writing each line through
+* `core.info` lets annotations take effect while keeping plain diagnostic lines
+* visible in step logs.
+*
+* Set `omitErrorCommands` when the caller emits its own `core.error` or fails
+* the step so the runner shows a single consolidated error annotation instead
+* of a duplicate or nested `::error::` command.
+*/
+function forwardStderr(stderr, options = {}) {
+	const omitErrorCommands = options.omitErrorCommands ?? false;
+	for (const line of splitStderrLines(stderr)) if (!omitErrorCommands || !ERROR_COMMAND_PATTERN.test(line)) info(line);
+}
 function failureDetail(result) {
-	const stderr = result.stderr.trim();
+	const commandMessage = extractErrorCommandMessage(result.stderr);
+	if (commandMessage !== void 0) return commandMessage;
+	const stderr = splitStderrLines(result.stderr).filter((line) => !WORKFLOW_COMMAND_PATTERN.test(line)).join("\n").trim();
 	if (stderr !== "") return stderr;
 	const stdout = result.stdout.trim();
 	return stdout === "" ? `exit code ${result.exitCode}` : stdout;
@@ -21628,6 +21648,30 @@ function errorMessage$1(error) {
 }
 function isRecord$9(value) {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function splitStderrLines(stderr) {
+	if (stderr.trim() === "") return [];
+	return stderr.replace(/(?:\r?\n)+$/u, "").split(/\r?\n/u);
+}
+function extractErrorCommandMessage(stderr) {
+	const messages = [];
+	for (const line of splitStderrLines(stderr)) {
+		const match = ERROR_COMMAND_PATTERN.exec(line);
+		if (match?.[1] !== void 0) {
+			const unescaped = unescapeWorkflowCommandData(match[1]).trim();
+			if (unescaped !== "") messages.push(unescaped);
+		}
+	}
+	return messages.length > 0 ? messages.join("\n") : void 0;
+}
+function unescapeWorkflowCommandData(value) {
+	return value.replace(/%(?:0[Aa]|0[Dd]|25)/gu, (token) => {
+		switch (token.toUpperCase()) {
+			case "%0A": return "\n";
+			case "%0D": return "\r";
+			default: return "%";
+		}
+	});
 }
 
 // src/actions/ci/check.ts
@@ -21640,8 +21684,12 @@ async function runCheck(command, inputs) {
 	const args = ["ci", "check"];
 	for (const workflow of parseWorkflows(inputs.workflow)) args.push("--workflow", workflow);
 	const result = await exec(command, args, { cwd: inputs.workingDirectory });
-	if (result.exitCode !== 0) throw new Error(`monochange ci check failed: ${failureDetail(result)}`);
-	info(result.stdout.trim());
+	if (result.exitCode !== 0) {
+		forwardStderr(result.stderr, { omitErrorCommands: true });
+		throw new Error(`monochange ci check failed: ${failureDetail(result)}`);
+	}
+	forwardStderr(result.stderr);
+	if (result.stdout.trim() !== "") info(result.stdout.trim());
 	setOutput("result", "success");
 }
 function parseWorkflows(value) {
@@ -21666,9 +21714,11 @@ async function runDecide(command, inputs, context) {
 	}
 	const outputs = result.exitCode === 0 ? parseDecideOutputs(result.stdout) : void 0;
 	if (outputs === void 0) {
+		forwardStderr(result.stderr, { omitErrorCommands: true });
 		handleDecideFailure(inputs, failureDetail(result));
 		return;
 	}
+	forwardStderr(result.stderr);
 	setOutput("decisions", outputs.decisions);
 	setOutput("affected-packages", outputs.affectedPackages);
 	setOutput("run-all", outputs.runAll);
@@ -21677,13 +21727,14 @@ async function runDecide(command, inputs, context) {
 /**
 * Apply `on-error` after a decide failure.
 *
-* `run-all` fails open: the gate runs every job and exits successfully because
-* GitHub skips dependent jobs when a gate fails, and a skipped required check
-* counts as passing. `fail` keeps the failure loud.
+* `run-all` fails open: it sets `decisions={}` and `run-all=true` and exits
+* successfully so default-run jobs run and default-skip jobs stay skipped,
+* because GitHub skips dependent jobs when a gate fails and a skipped required
+* check counts as passing. `fail` keeps the failure loud.
 */
 function handleDecideFailure(inputs, detail) {
 	if (inputs.onError === "run-all") {
-		error(`monochange ci decide did not produce usable outputs (${detail}); running every job.`);
+		error(`monochange ci decide did not produce usable outputs (${detail}); default-run jobs will run and default-skip jobs stay skipped.`);
 		setRunAllOutputs();
 		return;
 	}
@@ -21860,8 +21911,12 @@ async function runVerify(command, inputs, context) {
 			jobId: job.jobId,
 			priorDecision: job.priorDecision
 		}), { cwd: inputs.workingDirectory });
-		if (result.exitCode !== 0) throw new Error(`monochange ci verify failed for \`${job.jobId}\`: ${failureDetail(result)}`);
-		info(result.stdout.trim());
+		if (result.exitCode !== 0) {
+			forwardStderr(result.stderr, { omitErrorCommands: true });
+			throw new Error(`monochange ci verify failed for \`${job.jobId}\`: ${failureDetail(result)}`);
+		}
+		forwardStderr(result.stderr);
+		if (result.stdout.trim() !== "") info(result.stdout.trim());
 	}
 	setOutput("result", "success");
 }
