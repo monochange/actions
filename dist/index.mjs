@@ -21614,18 +21614,24 @@ async function runCheck$1() {
 }
 
 // src/actions/ci/support.ts
-const ERROR_COMMAND_PATTERN = /^::error(?: .*?)?::(.*)$/u;
-const WORKFLOW_COMMAND_PATTERN = /^::[a-z-]+(?: .*?)?::/u;
+const ALLOWED_ANNOTATION_COMMANDS = /* @__PURE__ */ new Set([
+	"error",
+	"notice",
+	"warning"
+]);
+const ANNOTATION_PROPERTIES_PATTERN = /^[A-Za-z]+=(?:[^,:\r\n]|:(?!:))*(?:,[A-Za-z]+=(?:[^,:\r\n]|:(?!:))*)*$/u;
 function pushValue(args, flag, value) {
 	if (value !== "") args.push(flag, value);
 }
 /**
 * Forward CLI stderr lines to stdout via `core.info`.
 *
-* The GitHub Actions runner parses workflow commands (`::error`, `::warning`,
-* etc.) from stdout, matching `@actions/core`. Writing each line through
-* `core.info` lets annotations take effect while keeping plain diagnostic lines
-* visible in step logs.
+* The GitHub Actions runner parses workflow commands from stdout, matching
+* `@actions/core`. Only `::error`, `::warning`, and `::notice` commands at
+* column 0 are passed through as annotations (with any nested commands in their
+* payload neutralized). Every other line is neutralized so untrusted stderr
+* content cannot execute v2 (`::`, after trimming leading whitespace) or v1
+* (`##[`, anywhere in a line) workflow commands.
 *
 * Set `omitErrorCommands` when the caller emits its own `core.error` or fails
 * the step so the runner shows a single consolidated error annotation instead
@@ -21633,15 +21639,28 @@ function pushValue(args, flag, value) {
 */
 function forwardStderr(stderr, options = {}) {
 	const omitErrorCommands = options.omitErrorCommands ?? false;
-	for (const line of splitStderrLines(stderr)) if (!omitErrorCommands || !ERROR_COMMAND_PATTERN.test(line)) info(line);
+	for (const line of splitStderrLines(stderr)) {
+		const annotation = parseAllowedAnnotation(line);
+		if (annotation !== void 0) {
+			if (!omitErrorCommands || annotation.command !== "error") info(formatAnnotation(annotation));
+		} else info(neutralizeCommandLine(line));
+	}
+}
+/**
+* Neutralize v2 (`::` after optional leading whitespace) and v1 (`##[` anywhere
+* in a line) workflow command markers across every line break the runner splits
+* on (`\r\n`, `\r`, `\n`).
+*/
+function neutralizeWorkflowCommands(text) {
+	return text.split(/(\r\n|\r|\n)/u).map((segment, index) => index % 2 === 1 ? segment : neutralizeCommandLine(segment)).join("");
 }
 function failureDetail(result) {
 	const commandMessage = extractErrorCommandMessage(result.stderr);
-	if (commandMessage !== void 0) return commandMessage;
-	const stderr = splitStderrLines(result.stderr).filter((line) => !WORKFLOW_COMMAND_PATTERN.test(line)).join("\n").trim();
-	if (stderr !== "") return stderr;
+	if (commandMessage !== void 0) return neutralizeWorkflowCommands(commandMessage);
+	const stderr = splitStderrLines(result.stderr).filter((line) => parseAllowedAnnotation(line) === void 0).join("\n").trim();
+	if (stderr !== "") return neutralizeWorkflowCommands(stderr);
 	const stdout = result.stdout.trim();
-	return stdout === "" ? `exit code ${result.exitCode}` : stdout;
+	return stdout === "" ? `exit code ${result.exitCode}` : neutralizeWorkflowCommands(stdout);
 }
 function errorMessage$1(error) {
 	return error instanceof Error ? error.message : String(error);
@@ -21651,18 +21670,44 @@ function isRecord$9(value) {
 }
 function splitStderrLines(stderr) {
 	if (stderr.trim() === "") return [];
-	return stderr.replace(/(?:\r?\n)+$/u, "").split(/\r?\n/u);
+	return stderr.replace(/(?:\r\n|\r|\n)+$/u, "").split(/\r\n|\r|\n/u);
+}
+function parseAllowedAnnotation(line) {
+	if (!line.startsWith("::")) return;
+	const separator = line.indexOf("::", 2);
+	if (separator === -1) return;
+	const header = line.slice(2, separator);
+	const spaceIndex = header.indexOf(" ");
+	const command = spaceIndex === -1 ? header : header.slice(0, spaceIndex);
+	if (!ALLOWED_ANNOTATION_COMMANDS.has(command)) return;
+	const properties = spaceIndex === -1 ? "" : header.slice(spaceIndex + 1);
+	if (properties !== "" && (!ANNOTATION_PROPERTIES_PATTERN.test(properties) || properties.includes("##["))) return;
+	return {
+		command,
+		data: line.slice(separator + 2),
+		properties
+	};
+}
+function formatAnnotation(annotation) {
+	const safeData = escapeWorkflowCommandData(neutralizeWorkflowCommands(unescapeWorkflowCommandData(annotation.data)));
+	return `::${annotation.properties === "" ? annotation.command : `${annotation.command} ${annotation.properties}`}::${safeData}`;
+}
+function neutralizeCommandLine(line) {
+	return line.replace(/^(\s*)::/u, "$1: :").replace(/##\[/gu, "# #[");
 }
 function extractErrorCommandMessage(stderr) {
 	const messages = [];
 	for (const line of splitStderrLines(stderr)) {
-		const match = ERROR_COMMAND_PATTERN.exec(line);
-		if (match?.[1] !== void 0) {
-			const unescaped = unescapeWorkflowCommandData(match[1]).trim();
+		const annotation = parseAllowedAnnotation(line);
+		if (annotation?.command === "error") {
+			const unescaped = unescapeWorkflowCommandData(annotation.data).trim();
 			if (unescaped !== "") messages.push(unescaped);
 		}
 	}
 	return messages.length > 0 ? messages.join("\n") : void 0;
+}
+function escapeWorkflowCommandData(value) {
+	return value.replace(/%/gu, "%25").replace(/\r/gu, "%0D").replace(/\n/gu, "%0A");
 }
 function unescapeWorkflowCommandData(value) {
 	return value.replace(/%(?:0[Aa]|0[Dd]|25)/gu, (token) => {
@@ -21733,12 +21778,13 @@ async function runDecide(command, inputs, context) {
 * check counts as passing. `fail` keeps the failure loud.
 */
 function handleDecideFailure(inputs, detail) {
+	const safeDetail = neutralizeWorkflowCommands(detail);
 	if (inputs.onError === "run-all") {
-		error(`monochange ci decide did not produce usable outputs (${detail}); default-run jobs will run and default-skip jobs stay skipped.`);
+		error(`monochange ci decide did not produce usable outputs (${safeDetail}); default-run jobs will run and default-skip jobs stay skipped.`);
 		setRunAllOutputs();
 		return;
 	}
-	throw new Error(`monochange ci decide failed: ${detail}`);
+	throw new Error(`monochange ci decide failed: ${safeDetail}`);
 }
 function buildDecideArgs(inputs, context) {
 	const args = [

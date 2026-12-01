@@ -4,7 +4,14 @@ import { exec, type ExecResult } from '../../shared/exec';
 import { safeJsonParse } from '../../shared/json';
 import type { CiGitHubContext } from './github-context';
 import type { CiInputs } from './inputs';
-import { errorMessage, failureDetail, forwardStderr, isRecord, pushValue } from './support';
+import {
+  errorMessage,
+  failureDetail,
+  forwardStderr,
+  isRecord,
+  neutralizeWorkflowCommands,
+  pushValue,
+} from './support';
 
 interface DecideOutputs {
   affectedPackages: string;
@@ -61,16 +68,18 @@ export async function runDecide(
  * check counts as passing. `fail` keeps the failure loud.
  */
 function handleDecideFailure(inputs: CiInputs, detail: string): void {
+  const safeDetail = neutralizeWorkflowCommands(detail);
+
   if (inputs.onError === 'run-all') {
     core.error(
-      `monochange ci decide did not produce usable outputs (${detail}); default-run jobs will run and default-skip jobs stay skipped.`,
+      `monochange ci decide did not produce usable outputs (${safeDetail}); default-run jobs will run and default-skip jobs stay skipped.`,
     );
     setRunAllOutputs();
 
     return;
   }
 
-  throw new Error(`monochange ci decide failed: ${detail}`);
+  throw new Error(`monochange ci decide failed: ${safeDetail}`);
 }
 
 export function buildDecideArgs(inputs: CiInputs, context: CiGitHubContext): string[] {

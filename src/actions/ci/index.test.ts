@@ -209,12 +209,13 @@ describe('runCi decide', () => {
     );
   });
 
-  it('forwards stderr lines including workflow commands on exit 0 without printing twice', async () => {
+  it('forwards stderr lines including allowed annotations on exit 0 without printing twice', async () => {
     setInputs({ mode: 'decide', 'on-error': 'run-all' });
     mockExec.mockResolvedValue({
       exitCode: 0,
       stderr: [
         '::warning::[ci].provider is deprecated',
+        '::notice::using cached graph',
         '::error title=monochange ci decide::git diff failed: missing base',
         'monochange ci decide failed; falling back to --on-error run-all (default-skip jobs will be skipped)',
         '',
@@ -230,6 +231,7 @@ describe('runCi decide', () => {
 
     expect(mockCore.info.mock.calls).toEqual([
       ['::warning::[ci].provider is deprecated'],
+      ['::notice::using cached graph'],
       ['::error title=monochange ci decide::git diff failed: missing base'],
       [
         'monochange ci decide failed; falling back to --on-error run-all (default-skip jobs will be skipped)',
@@ -242,6 +244,98 @@ describe('runCi decide', () => {
     );
     expect(mockCore.setOutput).toHaveBeenCalledWith('run-all', 'false');
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+  });
+
+  it('neutralizes disallowed v2 and v1 workflow commands, bare CR smuggling, and nested commands', async () => {
+    setInputs({ mode: 'decide', 'on-error': 'run-all' });
+    mockExec.mockResolvedValue({
+      exitCode: 0,
+      stderr: [
+        '::stop-commands::x',
+        '  ::add-mask::x',
+        '::set-output name=decisions::{}',
+        '::save-state name=k::v',
+        '::unterminated',
+        '::error bad prop::msg',
+        '::error title=bad ##[add-mask]x::msg',
+        '##[add-mask]x',
+        'text ##[error]x',
+        'ok\r::stop-commands::smuggled',
+        '::error title=monochange ci decide::msg%0A::stop-commands::nested%0D  ::add-mask::secret%0Atext ##[error]nested',
+        '::warning::still works',
+        '::notice::still works too',
+      ].join('\n'),
+      stdout: DECIDE_STDOUT,
+    });
+
+    await runCi();
+
+    const lines = mockCore.info.mock.calls.map(([line]) => line);
+    expect(lines).toEqual([
+      ': :stop-commands::x',
+      '  : :add-mask::x',
+      ': :set-output name=decisions::{}',
+      ': :save-state name=k::v',
+      ': :unterminated',
+      ': :error bad prop::msg',
+      ': :error title=bad # #[add-mask]x::msg',
+      '# #[add-mask]x',
+      'text # #[error]x',
+      'ok',
+      ': :stop-commands::smuggled',
+      '::error title=monochange ci decide::msg%0A: :stop-commands::nested%0D  : :add-mask::secret%0Atext # #[error]nested',
+      '::warning::still works',
+      '::notice::still works too',
+    ]);
+
+    for (const line of lines.slice(0, -3)) {
+      expect(line.trimStart().startsWith('::')).toBe(false);
+      expect(line).not.toContain('##[');
+      expect(line).not.toContain('\r');
+    }
+  });
+
+  it('neutralizes nested workflow commands passed to core.error in handleDecideFailure', async () => {
+    setInputs({ mode: 'decide', 'on-error': 'run-all' });
+    mockExec.mockResolvedValue({
+      exitCode: 1,
+      stderr: [
+        '::error title=monochange ci decide::bad toml%0A::stop-commands::x%0A  ::add-mask::y%0Atext ##[error]z',
+        '::set-output name=decisions::{}',
+        '1 | ##[add-mask]secret',
+      ].join('\n'),
+      stdout: '',
+    });
+
+    await runCi();
+
+    expect(mockCore.info.mock.calls).toEqual([
+      [': :set-output name=decisions::{}'],
+      ['1 | # #[add-mask]secret'],
+    ]);
+    expect(mockCore.error).toHaveBeenCalledTimes(1);
+    const annotation = String(mockCore.error.mock.calls[0]?.[0]);
+    expect(annotation).toBe(
+      'monochange ci decide did not produce usable outputs (bad toml\n: :stop-commands::x\n  : :add-mask::y\ntext # #[error]z); default-run jobs will run and default-skip jobs stay skipped.',
+    );
+    expect(annotation).not.toContain('##[');
+    for (const line of annotation.split(/\r\n|\r|\n/u)) {
+      expect(line.trimStart().startsWith('::')).toBe(false);
+    }
+  });
+
+  it('neutralizes workflow commands in thrown spawn errors passed to core.error', async () => {
+    setInputs({ mode: 'decide', 'on-error': 'run-all' });
+    mockExec.mockRejectedValue(new Error('spawn failed\r::stop-commands::x\ntext ##[add-mask]y'));
+
+    await runCi();
+
+    expect(mockCore.error).toHaveBeenCalledTimes(1);
+    const annotation = String(mockCore.error.mock.calls[0]?.[0]);
+    expect(annotation).toBe(
+      'monochange ci decide did not produce usable outputs (spawn failed\r: :stop-commands::x\ntext # #[add-mask]y); default-run jobs will run and default-skip jobs stay skipped.',
+    );
+    expect(annotation).not.toContain('##[');
   });
 
   it('fails open with run-all outputs and new wording when the CLI exits non-zero', async () => {

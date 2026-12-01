@@ -67,7 +67,9 @@ jobs:
         with:
           path: .monochange/ci-memory.json
           key: monochange-ci-memory-verified-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: monochange-ci-memory-verified-
+          restore-keys: |
+            monochange-ci-memory-verified-
+            monochange-ci-memory-
       - name: Decide which jobs run
         id: decide
         uses: monochange/actions/ci@v0
@@ -136,6 +138,7 @@ jobs:
           restore-keys: |
             monochange-ci-memory-gate-${{ github.run_id }}-
             monochange-ci-memory-verified-
+            monochange-ci-memory-
       - name: Verify gated jobs
         uses: monochange/actions/ci@v0
         with:
@@ -154,7 +157,7 @@ jobs:
 Notes:
 
 - `fetch-depth: 0` gives the gate the history it needs to diff `HEAD^1` or `github.event.before` against `HEAD`.
-- On pushes to the default branch, `gate` saves its ledger snapshot under `monochange-ci-memory-gate-${{ github.run_id }}-${{ github.run_attempt }}` and `ci-verify` restores that exact snapshot (falling back to `monochange-ci-memory-gate-${{ github.run_id }}-` on partial re-runs and `monochange-ci-memory-verified-` otherwise) so `verify` sees the commit's `would_run` records. `ci-verify` then saves the updated ledger under `monochange-ci-memory-verified-${{ github.run_id }}-${{ github.run_attempt }}`, which future `gate` runs restore via `monochange-ci-memory-verified-`. Separate `gate`/`verified` prefixes plus `run_id` and `run_attempt` prevent immutable cache-key collisions, and PR runs read memory without ever writing the cache.
+- On pushes to the default branch, `gate` saves its ledger snapshot under `monochange-ci-memory-gate-${{ github.run_id }}-${{ github.run_attempt }}` and `ci-verify` restores that exact snapshot (falling back to `monochange-ci-memory-gate-${{ github.run_id }}-` on partial re-runs and `monochange-ci-memory-verified-` otherwise) so `verify` sees the commit's `would_run` records. `ci-verify` then saves the updated ledger under `monochange-ci-memory-verified-${{ github.run_id }}-${{ github.run_attempt }}`, which future `gate` runs restore via `monochange-ci-memory-verified-`. The trailing `monochange-ci-memory-` fallback in `restore-keys` is there only for upgrading from earlier `monochange-ci-memory-<run_id>` snapshots and only matters until the first `verified` snapshot exists (`actions/cache` evaluates `restore-keys` in order, so once a `verified` snapshot exists a `gate` snapshot cannot win over it). Separate `gate`/`verified` prefixes plus `run_id` and `run_attempt` prevent immutable cache-key collisions, and PR runs read memory without ever writing the cache.
 - The workflow job ids (`test-windows`, `docs`) must match the `[ci.jobs.*]` ids. The gate job itself uses a different id so `verify` ignores it.
 - `ci check` validates that every configured job is referenced by a scanned workflow and that every referenced id is configured. Pass each workflow that contains gated jobs.
 
