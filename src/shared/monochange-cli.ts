@@ -1,3 +1,5 @@
+import { dirname } from 'node:path';
+
 import * as core from '@actions/core';
 
 import { exec, execRequired } from './exec';
@@ -49,6 +51,9 @@ export async function resolveMonochange(setupInput: string): Promise<ResolvedMon
         `Downloaded monochange did not report the expected version ${monochangeRelease.version}.`,
       );
     }
+
+    // Export the verified binary directory so later steps in the same job find it on PATH directly.
+    core.addPath(dirname(binary));
 
     return { command, version, source: 'pinned-download' };
   }

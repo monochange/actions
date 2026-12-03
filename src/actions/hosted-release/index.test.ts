@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as core from '@actions/core';
-import * as github from '@actions/github';
+import * as github from '../../shared/github';
 
 import {
   assertHostedReleaseSupport,
@@ -11,7 +11,7 @@ import {
 } from './index';
 
 vi.mock('@actions/core');
-vi.mock('@actions/github', () => ({ getOctokit: vi.fn() }));
+vi.mock('../../shared/github', () => ({ getOctokit: vi.fn() }));
 vi.mock('../../shared/exec', () => ({ execRequired: vi.fn() }));
 vi.mock('../../shared/monochange-cli', () => ({ resolveMonochange: vi.fn() }));
 

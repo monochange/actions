@@ -1,4 +1,4 @@
-import { getOctokit } from '@actions/github';
+import { getOctokit } from '../../shared/github';
 import { describe, expect, it, vi } from 'vitest';
 
 import { evaluateChecks } from './checks';

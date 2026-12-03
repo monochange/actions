@@ -1,5 +1,5 @@
 import * as core from '@actions/core';
-import * as github from '@actions/github';
+import * as github from '../../shared/github';
 import { exec } from '../../shared/exec';
 import { parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
@@ -230,29 +230,35 @@ async function upsertPolicyComment(inputs: ChangesetPolicyInputs, comment: strin
   const stale = comments.slice(1);
   const oldContent = extractContentWithoutMarker(first.body);
 
+  const operations: Promise<unknown>[] = [];
+
   if (oldContent === newContent) {
     // Same failure — don't update the comment
     core.info('Failure comment unchanged, skipping update');
   } else {
     const body = `${newContent}${wrapPreviousFailure(oldContent)}\n\n${COMMENT_MARKER}`;
 
-    await context.octokit.rest.issues.updateComment({
-      body,
-      comment_id: first.id,
-      owner: context.owner,
-      repo: context.repo,
-    });
+    operations.push(
+      context.octokit.rest.issues.updateComment({
+        body,
+        comment_id: first.id,
+        owner: context.owner,
+        repo: context.repo,
+      }),
+    );
   }
 
-  await Promise.all(
-    stale.map(async (staleComment) =>
+  for (const staleComment of stale) {
+    operations.push(
       context.octokit.rest.issues.deleteComment({
         comment_id: staleComment.id,
         owner: context.owner,
         repo: context.repo,
       }),
-    ),
-  );
+    );
+  }
+
+  await Promise.all(operations);
 }
 
 async function markPolicyPassedSafely(inputs: ChangesetPolicyInputs): Promise<void> {
@@ -283,22 +289,21 @@ async function markPolicyPassed(inputs: ChangesetPolicyInputs): Promise<void> {
   const oldContent = extractContentWithoutMarker(first.body);
   const body = `✅ **changeset-policy now passes**${wrapPreviousFailure(oldContent)}\n\n${COMMENT_MARKER}`;
 
-  await context.octokit.rest.issues.updateComment({
-    body,
-    comment_id: first.id,
-    owner: context.owner,
-    repo: context.repo,
-  });
-
-  await Promise.all(
-    stale.map(async (staleComment) =>
+  await Promise.all([
+    context.octokit.rest.issues.updateComment({
+      body,
+      comment_id: first.id,
+      owner: context.owner,
+      repo: context.repo,
+    }),
+    ...stale.map(async (staleComment) =>
       context.octokit.rest.issues.deleteComment({
         comment_id: staleComment.id,
         owner: context.owner,
         repo: context.repo,
       }),
     ),
-  );
+  ]);
 }
 
 function commentContext(inputs: ChangesetPolicyInputs):

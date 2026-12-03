@@ -1,4 +1,4 @@
-import * as github from '@actions/github';
+import * as github from '../../shared/github';
 
 /**
  * The GitHub context values `monochange ci decide` and `monochange ci verify`
