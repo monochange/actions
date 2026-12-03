@@ -28,7 +28,7 @@ vi.mock('@actions/core', () => ({
   summary: summaryMock,
   warning: vi.fn(),
 }));
-vi.mock('@actions/github', () => githubMock);
+vi.mock('../../shared/github', () => githubMock);
 vi.mock('../../shared/exec', () => ({ exec: vi.fn(), execRequired: vi.fn() }));
 vi.mock('../../shared/json', () => ({ parseMixedOutput: vi.fn() }));
 vi.mock('../../shared/monochange-cli', () => ({ resolveMonochange: vi.fn() }));

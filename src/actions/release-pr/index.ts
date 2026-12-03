@@ -1,7 +1,7 @@
 import * as core from '@actions/core';
-import * as github from '@actions/github';
 
 import { execRequired } from '../../shared/exec';
+import * as github from '../../shared/github';
 import { parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
 

@@ -1,5 +1,5 @@
 import * as core from '@actions/core';
-import * as github from '@actions/github';
+import * as github from '../../shared/github';
 
 import { getBooleanInput, getOptionalInput } from '../../shared/inputs';
 
@@ -42,11 +42,12 @@ export async function runFailWhen(): Promise<void> {
 
   core.setOutput('failed', 'true');
   core.setOutput('reason', reason);
-  await safeWriteSummary(summaryBody);
 
   if (comment) {
     core.setOutput('comment', serializeCommentOutput(summaryBody));
-    await tryPostPullRequestComment(summaryBody);
+    await Promise.all([safeWriteSummary(summaryBody), tryPostPullRequestComment(summaryBody)]);
+  } else {
+    await safeWriteSummary(summaryBody);
   }
 
   throw new Error(reason);

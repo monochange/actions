@@ -78,6 +78,16 @@ describe('installMonochange', () => {
     expect(await readdir(join(binary, '..', '..', '..'))).not.toContain('cli.tgz');
   });
 
+  it('reuses a cached verified binary on subsequent invocations without re-downloading', async () => {
+    fetchMock.mockResolvedValue(new Response(new Uint8Array(archive)));
+
+    const first = await installMonochange();
+    const second = await installMonochange();
+
+    expect(second).toBe(first);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it.skipIf(process.platform === 'win32')(
     'executes the extracted path with spaces from the consumer directory without resolving again',
     async () => {
@@ -136,7 +146,7 @@ describe('installMonochange', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('extracts the Windows executable from the locked Windows package', async () => {
+  it('extracts and caches the Windows executable from the locked Windows package', async () => {
     vi.stubGlobal(
       'process',
       Object.create(process, {
@@ -148,9 +158,56 @@ describe('installMonochange', () => {
     fetchMock.mockResolvedValue(new Response(new Uint8Array(archive)));
 
     const binary = await installMonochange();
+    const cached = await installMonochange();
 
+    expect(cached).toBe(binary);
     expect(binary.endsWith('monochange.exe')).toBe(true);
     expect(await readFile(binary, 'utf8')).toBe('windows fixture');
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('re-downloads when the cached integrity marker does not match and falls back if rename collides', async () => {
+    const integrity = release.integrities[target] ?? '';
+    const cacheKey = createHash('sha256')
+      .update(`${release.version}:${target}:${integrity}`)
+      .digest('hex')
+      .slice(0, 16);
+    const installDir = join(sandbox, `monochange-${release.version}-${target}-${cacheKey}`);
+
+    await mkdir(installDir, { recursive: true });
+    await writeFile(join(installDir, '.integrity'), 'sha512-stale\n');
+
+    fetchMock.mockResolvedValue(new Response(new Uint8Array(archive)));
+
+    const binary = await installMonochange();
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(binary.startsWith(join(sandbox, 'monochange-stage-'))).toBe(true);
+    expect(await readFile(binary)).toEqual(
+      await readFile(join(sandbox, 'package', 'bin', 'monochange')),
+    );
+  });
+
+  it('uses the winning cache entry when a concurrent installer populates the target dir first', async () => {
+    const integrity = release.integrities[target] ?? '';
+    const cacheKey = createHash('sha256')
+      .update(`${release.version}:${target}:${integrity}`)
+      .digest('hex')
+      .slice(0, 16);
+    const installDir = join(sandbox, `monochange-${release.version}-${target}-${cacheKey}`);
+    const winnerBinary = join(installDir, 'package', 'bin', 'monochange');
+
+    fetchMock.mockImplementation(async () => {
+      await mkdir(join(installDir, 'package', 'bin'), { recursive: true });
+      await writeFile(winnerBinary, '#!/usr/bin/env node\n', { mode: 0o755 });
+      await writeFile(join(installDir, '.integrity'), `${integrity}\n`);
+
+      return new Response(new Uint8Array(archive));
+    });
+
+    const binary = await installMonochange();
+
+    expect(binary).toBe(winnerBinary);
   });
 });
 

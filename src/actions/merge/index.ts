@@ -1,6 +1,6 @@
 import * as core from '@actions/core';
 import * as exec from '@actions/exec';
-import * as github from '@actions/github';
+import * as github from '../../shared/github';
 import { rm, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -100,12 +100,28 @@ export async function runMerge(): Promise<void> {
       pullRequest,
     });
 
-    checks = await collectChecks({
-      octokit,
-      owner,
-      repo,
-      ref: pullRequest.head.sha,
-    });
+    // Security: Both branch updates and their hooks require the same authorization.
+    const [checksResult, permissionResult] = await Promise.allSettled([
+      collectChecks({
+        octokit,
+        owner,
+        repo,
+        ref: pullRequest.head.sha,
+      }),
+      ensureActorPermission({
+        actor: github.context.actor,
+        minimumPermission: inputs.minimumReviewerPermission,
+        octokit,
+        owner,
+        repo,
+      }),
+    ]);
+
+    if (checksResult.status === 'rejected') {
+      throw checksResult.reason;
+    }
+
+    checks = checksResult.value;
     checkEvaluation = evaluateChecks({
       checks,
       requiredFailingCheck: inputs.requiredFailingCheck,
@@ -116,14 +132,9 @@ export async function runMerge(): Promise<void> {
       throw new Error(checkEvaluation.errors.join(' '));
     }
 
-    // Security: Both branch updates and their hooks require the same authorization.
-    await ensureActorPermission({
-      actor: github.context.actor,
-      minimumPermission: inputs.minimumReviewerPermission,
-      octokit,
-      owner,
-      repo,
-    });
+    if (permissionResult.status === 'rejected') {
+      throw permissionResult.reason;
+    }
 
     workspace = await createFastForwardWorkspace({
       baseBranch: pullRequest.base.ref,
@@ -250,17 +261,18 @@ export async function runMerge(): Promise<void> {
     core.setOutput('rebased', rebased ? 'true' : 'false');
     core.setOutput('comment', serializeCommentOutput(commentBody));
 
-    await writeSummary(commentBody);
-
-    if (shouldPostComment(inputs.commentMode, false)) {
-      await postPullRequestComment({
-        body: commentBody,
-        octokit,
-        owner,
-        pullRequestNumber: pullRequest.number,
-        repo,
-      });
-    }
+    await (shouldPostComment(inputs.commentMode, false)
+      ? Promise.all([
+          writeSummary(commentBody),
+          postPullRequestComment({
+            body: commentBody,
+            octokit,
+            owner,
+            pullRequestNumber: pullRequest.number,
+            repo,
+          }),
+        ])
+      : writeSummary(commentBody));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 
@@ -455,6 +467,7 @@ async function waitForStablePullRequest(options: {
   pullRequestNumber: number;
 }): Promise<PullRequest> {
   const { octokit, owner, repo, pullRequestNumber } = options;
+  let lastPullRequest: PullRequest | undefined;
 
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const response = await octokit.rest.pulls.get({
@@ -462,9 +475,10 @@ async function waitForStablePullRequest(options: {
       repo,
       pull_number: pullRequestNumber,
     });
+    lastPullRequest = response.data;
 
-    if (response.data.mergeable !== null) {
-      return response.data;
+    if (lastPullRequest.mergeable !== null) {
+      return lastPullRequest;
     }
 
     if (attempt < 5) {
@@ -472,13 +486,7 @@ async function waitForStablePullRequest(options: {
     }
   }
 
-  const fallback = await octokit.rest.pulls.get({
-    owner,
-    repo,
-    pull_number: pullRequestNumber,
-  });
-
-  return fallback.data;
+  return lastPullRequest!;
 }
 
 function validatePullRequest(options: {
@@ -519,7 +527,7 @@ function validatePullRequest(options: {
   }
 }
 
-async function collectChecks(options: {
+async function collectCheckRuns(options: {
   octokit: Octokit;
   owner: string;
   repo: string;
@@ -528,9 +536,7 @@ async function collectChecks(options: {
   const { octokit, owner, repo, ref } = options;
   const checks: ActionCheck[] = [];
 
-  let page = 1;
-
-  while (true) {
+  for (let page = 1; ; page += 1) {
     const response = await octokit.rest.checks.listForRef({
       owner,
       repo,
@@ -551,13 +557,23 @@ async function collectChecks(options: {
     if (response.data.check_runs.length < 100) {
       break;
     }
-
-    page += 1;
   }
 
-  checks.push(...(await collectStatuses({ octokit, owner, repo, ref })));
-
   return checks;
+}
+
+async function collectChecks(options: {
+  octokit: Octokit;
+  owner: string;
+  repo: string;
+  ref: string;
+}): Promise<ActionCheck[]> {
+  const [checkRuns, statuses] = await Promise.all([
+    collectCheckRuns(options),
+    collectStatuses(options),
+  ]);
+
+  return [...checkRuns, ...statuses];
 }
 
 async function createFastForwardWorkspace(options: {
@@ -601,16 +617,24 @@ async function createFastForwardWorkspace(options: {
     cwd: tempDir,
     debug,
   });
-  await runGit({
-    args: ['fetch', '--no-tags', 'origin', `+refs/heads/${baseBranch}:refs/tmp/base`],
-    authHeader,
-    cwd: tempDir,
-    debug,
-  });
 
   let headRemote = 'origin';
 
-  if (headCloneUrl !== baseCloneUrl) {
+  if (headCloneUrl === baseCloneUrl) {
+    // Fetch both refs in a single remote round-trip when head and base share the same repo.
+    await runGit({
+      args: [
+        'fetch',
+        '--no-tags',
+        'origin',
+        `+refs/heads/${baseBranch}:refs/tmp/base`,
+        `+refs/heads/${headBranch}:refs/tmp/head`,
+      ],
+      authHeader,
+      cwd: tempDir,
+      debug,
+    });
+  } else {
     headRemote = 'head';
 
     await runGit({
@@ -618,25 +642,34 @@ async function createFastForwardWorkspace(options: {
       cwd: tempDir,
       debug,
     });
+    await Promise.all([
+      runGit({
+        args: ['fetch', '--no-tags', 'origin', `+refs/heads/${baseBranch}:refs/tmp/base`],
+        authHeader,
+        cwd: tempDir,
+        debug,
+      }),
+      runGit({
+        args: ['fetch', '--no-tags', headRemote, `+refs/heads/${headBranch}:refs/tmp/head`],
+        authHeader,
+        cwd: tempDir,
+        debug,
+      }),
+    ]);
   }
 
-  await runGit({
-    args: ['fetch', '--no-tags', headRemote, `+refs/heads/${headBranch}:refs/tmp/head`],
-    authHeader,
-    cwd: tempDir,
-    debug,
-  });
-
-  const baseSha = await getGitStdout({
-    args: ['rev-parse', 'refs/tmp/base'],
-    cwd: tempDir,
-    debug,
-  });
-  const headSha = await getGitStdout({
-    args: ['rev-parse', 'refs/tmp/head'],
-    cwd: tempDir,
-    debug,
-  });
+  const [baseSha, headSha] = await Promise.all([
+    getGitStdout({
+      args: ['rev-parse', 'refs/tmp/base'],
+      cwd: tempDir,
+      debug,
+    }),
+    getGitStdout({
+      args: ['rev-parse', 'refs/tmp/head'],
+      cwd: tempDir,
+      debug,
+    }),
+  ]);
 
   if (headSha !== expectedHeadSha) {
     throw new Error(
@@ -644,16 +677,18 @@ async function createFastForwardWorkspace(options: {
     );
   }
 
-  const canFastForward = await didGitSucceed({
-    args: ['merge-base', '--is-ancestor', baseSha, headSha],
-    cwd: tempDir,
-    debug,
-  });
-  const mergeBaseSha = await getGitStdoutIfAvailable({
-    args: ['merge-base', baseSha, headSha],
-    cwd: tempDir,
-    debug,
-  });
+  const [canFastForward, mergeBaseSha] = await Promise.all([
+    didGitSucceed({
+      args: ['merge-base', '--is-ancestor', baseSha, headSha],
+      cwd: tempDir,
+      debug,
+    }),
+    getGitStdoutIfAvailable({
+      args: ['merge-base', baseSha, headSha],
+      cwd: tempDir,
+      debug,
+    }),
+  ]);
 
   return {
     authHeader,
@@ -722,9 +757,7 @@ async function prepareCherryPick(options: {
       throw new Error(`No commits found to cherry-pick from ${workspace.headBranch}.`);
     }
 
-    for (const commit of commits) {
-      await runGit({ args: ['cherry-pick', '-x', commit], cwd: workspace.tempDir, debug });
-    }
+    await runGit({ args: ['cherry-pick', '-x', ...commits], cwd: workspace.tempDir, debug });
 
     const cherryPickSha = await getGitStdout({
       args: ['rev-parse', 'HEAD'],

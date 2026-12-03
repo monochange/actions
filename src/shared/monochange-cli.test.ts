@@ -8,6 +8,7 @@ import { installMonochange } from './monochange-install';
 import { monochangeRelease } from './monochange-release';
 
 vi.mock('@actions/core', () => ({
+  addPath: vi.fn(),
   info: vi.fn(),
 }));
 
@@ -20,6 +21,7 @@ vi.mock('./monochange-install', () => ({ installMonochange: vi.fn() }));
 
 const mockExec = vi.mocked(exec);
 const mockExecRequired = vi.mocked(execRequired);
+const mockCoreAddPath = vi.mocked(core.addPath);
 const mockCoreInfo = vi.mocked(core.info);
 const mockInstall = vi.mocked(installMonochange);
 
@@ -60,6 +62,7 @@ describe('resolveMonochange', () => {
       version: `monochange ${monochangeRelease.version}`,
     });
     expect(mockInstall).toHaveBeenCalledOnce();
+    expect(mockCoreAddPath).toHaveBeenCalledWith('/tmp/action tools');
     expect(mockExec).toHaveBeenLastCalledWith(result.command, ['--version'], {
       ignoreReturnCode: true,
       silent: true,

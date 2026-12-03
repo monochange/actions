@@ -1,5 +1,5 @@
 import * as core from '@actions/core';
-import * as github from '@actions/github';
+import * as github from '../../shared/github';
 
 import { execRequired } from '../../shared/exec';
 import { getBooleanInput, getOptionalInput } from '../../shared/inputs';
@@ -191,22 +191,27 @@ async function runHostedStep(
 /** Read GitHub's view of the release branch head and its open pull request. */
 async function inspectRelease(octokit: Octokit, target: ReleaseRequestTarget): Promise<void> {
   const { owner, repo, headBranch, baseBranch } = target;
-  const ref = await octokit.rest.git.getRef({ owner, ref: `heads/${headBranch}`, repo });
-  const sha = ref.data.object.sha;
-  const commit = await octokit.rest.git.getCommit({ commit_sha: sha, owner, repo });
+  const [{ sha, commit }, pulls] = await Promise.all([
+    octokit.rest.git.getRef({ owner, ref: `heads/${headBranch}`, repo }).then(async (ref) => {
+      const refSha = ref.data.object.sha;
+      const refCommit = await octokit.rest.git.getCommit({ commit_sha: refSha, owner, repo });
+
+      return { commit: refCommit, sha: refSha };
+    }),
+    octokit.rest.pulls.list({
+      base: baseBranch,
+      head: `${owner}:${headBranch}`,
+      owner,
+      per_page: 1,
+      repo,
+      state: 'open',
+    }),
+  ]);
   const { verified, reason } = commit.data.verification;
 
   core.setOutput('commit-sha', sha);
   core.setOutput('verified', String(verified));
 
-  const pulls = await octokit.rest.pulls.list({
-    base: baseBranch,
-    head: `${owner}:${headBranch}`,
-    owner,
-    per_page: 1,
-    repo,
-    state: 'open',
-  });
   const pull = pulls.data[0];
 
   if (pull) {

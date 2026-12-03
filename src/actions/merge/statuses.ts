@@ -1,4 +1,4 @@
-import type { getOctokit } from '@actions/github';
+import type { getOctokit } from '../../shared/github';
 
 import type { ActionCheck } from './checks';
 

@@ -22,7 +22,7 @@ vi.mock('@actions/core', () => ({
   warning: vi.fn(),
 }));
 
-vi.mock('@actions/github', () => githubMock);
+vi.mock('../../shared/github', () => githubMock);
 
 vi.mock('../../shared/exec', () => ({
   exec: vi.fn(),

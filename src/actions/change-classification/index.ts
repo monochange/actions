@@ -1,5 +1,5 @@
 import * as core from '@actions/core';
-import * as github from '@actions/github';
+import * as github from '../../shared/github';
 
 import { exec, execRequired } from '../../shared/exec';
 import { getBooleanInput, getOptionalInput, parseRepository } from '../../shared/inputs';
@@ -552,21 +552,25 @@ async function upsertComment(inputs: ChangeClassificationInputs, markdown: strin
   const body = `${markdown}\n\n${COMMENT_MARKER}`;
   const current = comments[0];
 
+  const operations: Promise<unknown>[] = [];
+
   if (!current) {
-    await octokit.rest.issues.createComment({ body, issue_number: issueNumber, owner, repo });
+    operations.push(
+      octokit.rest.issues.createComment({ body, issue_number: issueNumber, owner, repo }),
+    );
   } else if (current.body === body) {
     core.info('Change-classification comment is unchanged.');
   } else {
-    await octokit.rest.issues.updateComment({ body, comment_id: current.id, owner, repo });
+    operations.push(
+      octokit.rest.issues.updateComment({ body, comment_id: current.id, owner, repo }),
+    );
   }
 
-  await Promise.all(
-    comments
-      .slice(1)
-      .map(async (comment) =>
-        octokit.rest.issues.deleteComment({ comment_id: comment.id, owner, repo }),
-      ),
-  );
+  for (const comment of comments.slice(1)) {
+    operations.push(octokit.rest.issues.deleteComment({ comment_id: comment.id, owner, repo }));
+  }
+
+  await Promise.all(operations);
 }
 
 async function upsertCommentSafely(
@@ -666,11 +670,16 @@ async function markCommentStale(inputs: ChangeClassificationInputs, head: string
 
 export async function runChangeClassification(): Promise<void> {
   const inputs = readInputs();
-  const monochange = await resolveMonochange(inputs.setupMonochange);
-  const base =
-    inputs.base ?? (await checkedOutRef(eventBaseRef(), inputs.workingDirectory, 'base'));
-  const head =
-    inputs.head ?? (await checkedOutRef(eventHeadSha(), inputs.workingDirectory, 'head')) ?? 'HEAD';
+  const [monochange, base, resolvedHead] = await Promise.all([
+    resolveMonochange(inputs.setupMonochange),
+    inputs.base !== undefined
+      ? Promise.resolve(inputs.base)
+      : checkedOutRef(eventBaseRef(), inputs.workingDirectory, 'base'),
+    inputs.head !== undefined
+      ? Promise.resolve(inputs.head)
+      : checkedOutRef(eventHeadSha(), inputs.workingDirectory, 'head'),
+  ]);
+  const head = resolvedHead ?? 'HEAD';
   const args = [
     'change',
     'classify',
@@ -739,7 +748,6 @@ export async function runChangeClassification(): Promise<void> {
   core.setOutput('release-breaking', String(release_breaking));
   core.setOutput('review-required', String(review_required));
   core.setOutput('summary', summary);
-  await core.summary.addRaw(markdown).write();
-  await upsertCommentSafely(inputs, markdown);
+  await Promise.all([core.summary.addRaw(markdown).write(), upsertCommentSafely(inputs, markdown)]);
   core.setOutput('result', 'success');
 }
