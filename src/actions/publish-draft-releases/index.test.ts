@@ -1,11 +1,12 @@
-import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as core from '@actions/core';
 
-import { isRetryableError, RELEASE_RECORD_FILTER, runPublishDraftReleases } from './index';
+import { isRetryableError, runPublishDraftReleases, selectRelatedTagsFromRecord } from './index';
 
 vi.mock('@actions/core');
 vi.mock('../../shared/exec', () => ({ exec: vi.fn() }));
@@ -186,13 +187,12 @@ describe('runPublishDraftReleases', () => {
     setInputs(
       baseInputs({
         'publish-related': 'true',
-        'working-directory': OTHER_RECORD,
+        'working-directory': WITH_RECORD,
       }),
     );
-    mockExec
-      .mockResolvedValueOnce(ok('forks/v5.0.1\n'))
-      .mockResolvedValueOnce(view(false))
-      .mockResolvedValueOnce(fail('gh: Not Found (HTTP 404)'));
+    mockExec.mockImplementation(async (_command, args) =>
+      args[2] === 'v1.0.0' ? view(false) : fail('gh: Not Found (HTTP 404)'),
+    );
 
     await runPublishDraftReleases();
 
@@ -210,37 +210,36 @@ describe('runPublishDraftReleases', () => {
         'working-directory': WITH_RECORD,
       }),
     );
-    mockExec
-      .mockResolvedValueOnce(ok('v1.0.0\nforks/v5.0.1\nv1.0.0\n'))
-      .mockResolvedValueOnce(view(true))
-      .mockResolvedValueOnce(ok(''))
-      .mockResolvedValueOnce(view(false))
-      .mockResolvedValueOnce(view(true))
-      .mockResolvedValueOnce(ok(''))
-      .mockResolvedValueOnce(view(false));
+    const published = new Set<string>();
+    mockExec.mockImplementation(async (_command, args) => {
+      const action = args[1];
+      const tag = args[2] ?? '';
+
+      if (action === 'edit') {
+        published.add(tag);
+
+        return ok('');
+      }
+
+      return view(!published.has(tag));
+    });
 
     await runPublishDraftReleases();
 
     const editCalls = mockExec.mock.calls.filter(([, args]) => args[1] === 'edit');
 
     expect(editCalls).toHaveLength(2);
-    expect(editCalls[0]?.[1]).toEqual([
-      'release',
-      'edit',
-      'v1.0.0',
-      '--draft=false',
-      '--latest',
-      '--repo',
-      'owner/repo',
-    ]);
-    expect(editCalls[1]?.[1]).toEqual([
-      'release',
-      'edit',
-      'forks/v5.0.1',
-      '--draft=false',
-      '--latest=false',
-      '--repo',
-      'owner/repo',
+    expect(editCalls.map(([, args]) => args)).toEqual([
+      ['release', 'edit', 'v1.0.0', '--draft=false', '--latest', '--repo', 'owner/repo'],
+      [
+        'release',
+        'edit',
+        'forks/v5.0.1',
+        '--draft=false',
+        '--latest=false',
+        '--repo',
+        'owner/repo',
+      ],
     ]);
     expect(mockCore.setOutput).toHaveBeenCalledWith('target-tags', '["v1.0.0","forks/v5.0.1"]');
     expect(mockCore.setOutput).toHaveBeenCalledWith('published-tags', '["v1.0.0","forks/v5.0.1"]');
@@ -253,7 +252,7 @@ describe('runPublishDraftReleases', () => {
         'working-directory': OTHER_RECORD,
       }),
     );
-    mockExec.mockResolvedValueOnce(ok('')).mockResolvedValueOnce(view(false));
+    mockExec.mockResolvedValueOnce(view(false));
 
     await runPublishDraftReleases();
 
@@ -280,79 +279,47 @@ describe('runPublishDraftReleases', () => {
     expect(mockExec.mock.calls.some(([command]) => command === 'jq')).toBe(false);
   });
 
-  it('warns when jq exits non-zero', async () => {
-    setInputs(
-      baseInputs({
-        'publish-related': 'true',
-        'working-directory': WITH_RECORD,
-      }),
-    );
-    mockExec
-      .mockResolvedValueOnce(fail('jq: error: syntax error'))
-      .mockResolvedValueOnce(view(false));
+  it('warns when a release record file contains invalid JSON', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'invalid-record-'));
 
-    await runPublishDraftReleases();
+    try {
+      const recordDir = join(dir, '.monochange', 'releases', 'broken');
+      mkdirSync(recordDir, { recursive: true });
+      writeFileSync(join(recordDir, 'release.json'), '{not-json');
 
-    expect(mockCore.warning).toHaveBeenCalledWith(
-      'Could not read the monochange release record; publishing only the primary release: jq: error: syntax error',
-    );
-    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
-  });
+      setInputs(
+        baseInputs({
+          'publish-related': 'true',
+          'working-directory': dir,
+        }),
+      );
+      mockExec.mockResolvedValueOnce(view(false));
 
-  it('warns with the exit code when jq fails without output', async () => {
-    setInputs(
-      baseInputs({
-        'publish-related': 'true',
-        'working-directory': WITH_RECORD,
-      }),
-    );
-    mockExec.mockResolvedValueOnce(fail('', 3)).mockResolvedValueOnce(view(false));
+      await runPublishDraftReleases();
 
-    await runPublishDraftReleases();
-
-    expect(mockCore.warning).toHaveBeenCalledWith(
-      'Could not read the monochange release record; publishing only the primary release: jq exited with code 3.',
-    );
-  });
-
-  it('warns when jq throws an error', async () => {
-    setInputs(
-      baseInputs({
-        'publish-related': 'true',
-        'working-directory': WITH_RECORD,
-      }),
-    );
-    mockExec
-      .mockRejectedValueOnce(new Error('Unable to locate executable file: jq'))
-      .mockResolvedValueOnce(view(false));
-
-    await runPublishDraftReleases();
-
-    expect(mockCore.warning).toHaveBeenCalledWith(
-      'Could not read the monochange release record; publishing only the primary release: Unable to locate executable file: jq',
-    );
-  });
-
-  it('warns when jq rejects with a non-Error value', async () => {
-    setInputs(
-      baseInputs({
-        'publish-related': 'true',
-        'working-directory': WITH_RECORD,
-      }),
-    );
-    mockExec.mockRejectedValueOnce('jq exploded').mockResolvedValueOnce(view(false));
-
-    await runPublishDraftReleases();
-
-    expect(mockCore.warning).toHaveBeenCalledWith(
-      'Could not read the monochange release record; publishing only the primary release: jq exploded',
-    );
+      expect(mockCore.warning).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Could not read the monochange release record; publishing only the primary release:',
+        ),
+      );
+      expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
   });
 
   it('fails when gh cannot be executed', async () => {
     mockExec.mockRejectedValueOnce(new Error('Unable to locate executable file: gh'));
 
     await expect(runPublishDraftReleases()).rejects.toThrow('Unable to locate executable file: gh');
+
+    expect(mockSleep).not.toHaveBeenCalled();
+  });
+
+  it('fails when gh rejects with a non-Error value', async () => {
+    mockExec.mockRejectedValueOnce('gh exploded');
+
+    await expect(runPublishDraftReleases()).rejects.toThrow('gh exploded');
 
     expect(mockSleep).not.toHaveBeenCalled();
   });
@@ -423,10 +390,9 @@ describe('runPublishDraftReleases', () => {
         'working-directory': WITH_RECORD,
       }),
     );
-    mockExec
-      .mockResolvedValueOnce(ok('forks/v5.0.1\n'))
-      .mockResolvedValueOnce(view(false))
-      .mockResolvedValueOnce(fail('gh: Internal Server Error (HTTP 500)'));
+    mockExec.mockImplementation(async (_command, args) =>
+      args[2] === 'v1.0.0' ? view(false) : fail('gh: Internal Server Error (HTTP 500)'),
+    );
 
     await runPublishDraftReleases();
 
@@ -445,10 +411,11 @@ describe('runPublishDraftReleases', () => {
         'working-directory': WITH_RECORD,
       }),
     );
-    mockExec
-      .mockResolvedValueOnce(ok('forks/v5.0.1\n'))
-      .mockResolvedValueOnce(fail('gh: Internal Server Error (HTTP 500)'))
-      .mockResolvedValueOnce(fail('gh: Bad Gateway (HTTP 502)'));
+    mockExec.mockImplementation(async (_command, args) =>
+      args[2] === 'v1.0.0'
+        ? fail('gh: Internal Server Error (HTTP 500)')
+        : fail('gh: Bad Gateway (HTTP 502)'),
+    );
 
     await expect(runPublishDraftReleases()).rejects.toThrow(
       'Failed releases: v1.0.0 (gh: Internal Server Error (HTTP 500)); forks/v5.0.1 (gh: Bad Gateway (HTTP 502)).',
@@ -526,29 +493,33 @@ describe('isRetryableError', () => {
   });
 });
 
-describe('release record jq filter', () => {
-  const hasJq = spawnSync('jq', ['--version']).status === 0;
-  const record = join(WITH_RECORD, '.monochange', 'releases', 'rel_1', 'release.json');
+describe('selectRelatedTagsFromRecord', () => {
+  const recordPath = join(WITH_RECORD, '.monochange', 'releases', 'rel_1', 'release.json');
+  const fixtureRecord: unknown = JSON.parse(readFileSync(recordPath, 'utf8'));
 
-  it.skipIf(!hasJq)('selects only released targets from a matching record', () => {
-    const result = spawnSync(
-      'jq',
-      ['-r', '--arg', 'tag', 'v1.0.0', RELEASE_RECORD_FILTER, '--', record],
-      { encoding: 'utf8' },
-    );
-
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout.trim().split('\n')).toEqual(['v1.0.0', 'forks/v5.0.1']);
+  it('selects only released targets from a matching record', () => {
+    expect(selectRelatedTagsFromRecord(fixtureRecord, 'v1.0.0')).toEqual([
+      'v1.0.0',
+      'forks/v5.0.1',
+    ]);
   });
 
-  it.skipIf(!hasJq)('selects nothing from a record for another tag', () => {
-    const result = spawnSync(
-      'jq',
-      ['-r', '--arg', 'tag', 'v1.0.0', RELEASE_RECORD_FILTER, '--', record],
-      { encoding: 'utf8' },
-    );
-
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).not.toContain('skip/v1.0.0');
+  it('returns nothing for non-matching or malformed records', () => {
+    expect(selectRelatedTagsFromRecord(fixtureRecord, 'v9.9.9')).toEqual([]);
+    expect(selectRelatedTagsFromRecord(null, 'v1.0.0')).toEqual([]);
+    expect(selectRelatedTagsFromRecord({}, 'v1.0.0')).toEqual([]);
+    expect(selectRelatedTagsFromRecord({ release_targets: 'nope' }, 'v1.0.0')).toEqual([]);
+    expect(
+      selectRelatedTagsFromRecord(
+        {
+          release_targets: [
+            null,
+            { release: true, tag_name: 'v1.0.0' },
+            { release: true, tag_name: '   ' },
+          ],
+        },
+        'v1.0.0',
+      ),
+    ).toEqual(['v1.0.0']);
   });
 });
