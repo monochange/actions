@@ -29,19 +29,24 @@ export async function runVerify(
 ): Promise<void> {
   const pending = pendingVerifications(parseNeeds(inputs.needs), parseDecisions(inputs.decisions));
 
-  for (const job of pending) {
-    const result = await exec(
-      command,
-      buildVerifyArgs({
-        conclusion: job.conclusion,
-        context,
-        inputs,
-        jobId: job.jobId,
-        priorDecision: job.priorDecision,
-      }),
-      { cwd: inputs.workingDirectory },
-    );
+  const outcomes = await Promise.all(
+    pending.map(async (job) => ({
+      job,
+      result: await exec(
+        command,
+        buildVerifyArgs({
+          conclusion: job.conclusion,
+          context,
+          inputs,
+          jobId: job.jobId,
+          priorDecision: job.priorDecision,
+        }),
+        { cwd: inputs.workingDirectory },
+      ),
+    })),
+  );
 
+  for (const { job, result } of outcomes) {
     if (result.exitCode !== 0) {
       forwardStderr(result.stderr, { omitErrorCommands: true });
 

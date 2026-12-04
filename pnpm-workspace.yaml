@@ -17,7 +17,7 @@ minimumReleaseAgeExclude:
 
 overrides:
   tinypool: ^2.1.2
-  ws: ^8.20.1
+  ws: ^8.23.0
 
 # Keep pnpm-lock.yaml a single YAML document so GitHub's dependency graph can
 # read it for Dependabot alerts. CI still installs the exact version from

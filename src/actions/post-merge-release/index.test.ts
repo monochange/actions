@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as core from '@actions/core';
-import * as github from '@actions/github';
+import * as github from '../../shared/github';
 
 import { runPostMergeRelease } from './index';
 
 vi.mock('@actions/core');
 
-vi.mock('@actions/github', () => ({
+vi.mock('../../shared/github', () => ({
   context: {
     payload: {},
   },
@@ -305,7 +305,7 @@ describe('runPostMergeRelease', () => {
     const worktreeAddCalls = mockExec.mock.calls.filter(
       ([cmd, args]) => cmd === 'git' && args[0] === 'worktree' && args[1] === 'add',
     );
-    expect(worktreeAddCalls).toHaveLength(2);
+    expect(worktreeAddCalls).toHaveLength(1);
     expect(worktreeAddCalls[0]?.[1]).toEqual([
       'worktree',
       'add',
@@ -315,14 +315,17 @@ describe('runPostMergeRelease', () => {
       'refs/remotes/origin/trunk',
     ]);
 
-    const syncWorktreeDir = worktreeAddCalls[0]?.[1]?.[4];
-    const nextCutWorktreeDir = worktreeAddCalls[1]?.[1]?.[4];
+    const sharedWorktreeDir = worktreeAddCalls[0]?.[1]?.[4];
 
     expect(mockExec).toHaveBeenCalledWith(
       'monochange',
       ['step', 'open-sync-request', '--format', 'json'],
-      { cwd: syncWorktreeDir },
+      { cwd: sharedWorktreeDir },
     );
+    expect(mockExec).toHaveBeenCalledWith('git', ['reset', '--hard', 'refs/remotes/origin/trunk'], {
+      cwd: sharedWorktreeDir,
+    });
+    expect(mockExec).toHaveBeenCalledWith('git', ['clean', '-fdx'], { cwd: sharedWorktreeDir });
     expect(mockExec).not.toHaveBeenCalledWith(
       'monochange',
       ['step', 'sync-release', '--format', 'json'],
@@ -331,18 +334,18 @@ describe('runPostMergeRelease', () => {
     expect(mockExec).toHaveBeenCalledWith(
       'monochange',
       ['step', 'prepare-release', '--format', 'json'],
-      { cwd: nextCutWorktreeDir },
+      { cwd: sharedWorktreeDir },
     );
     expect(mockExec).toHaveBeenCalledWith(
       'monochange',
       ['step', 'open-release-request', '--format', 'json'],
-      { cwd: nextCutWorktreeDir },
+      { cwd: sharedWorktreeDir },
     );
 
     const worktreeRemoveCalls = mockExecRaw.mock.calls.filter(
       ([cmd, args]) => cmd === 'git' && args[0] === 'worktree' && args[1] === 'remove',
     );
-    expect(worktreeRemoveCalls).toHaveLength(2);
+    expect(worktreeRemoveCalls).toHaveLength(1);
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
   });
 

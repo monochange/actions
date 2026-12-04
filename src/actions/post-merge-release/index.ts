@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import * as core from '@actions/core';
-import * as github from '@actions/github';
 
 import { exec, execRequired } from '../../shared/exec';
+import * as github from '../../shared/github';
 import { parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
 
@@ -273,24 +273,29 @@ export async function runPostMergeRelease(): Promise<void> {
       `+refs/heads/${defaultBranch}:refs/remotes/origin/${defaultBranch}`,
     ]);
 
-    if (inputs.syncRelease) {
-      await withDefaultBranchWorktree(defaultBranch, async (worktreeDir) => {
+    await withDefaultBranchWorktree(defaultBranch, async (worktreeDir) => {
+      if (inputs.syncRelease) {
         await runCli(['step', 'open-sync-request', '--format', 'json'], worktreeDir);
-      });
-    }
+      }
 
-    if (inputs.openNextCut) {
-      try {
-        await withDefaultBranchWorktree(defaultBranch, async (worktreeDir) => {
+      if (inputs.openNextCut) {
+        if (inputs.syncRelease) {
+          await execRequired('git', ['reset', '--hard', `refs/remotes/origin/${defaultBranch}`], {
+            cwd: worktreeDir,
+          });
+          await execRequired('git', ['clean', '-fdx'], { cwd: worktreeDir });
+        }
+
+        try {
           await runCli(['step', 'prepare-release', '--format', 'json'], worktreeDir);
           await runCli(['step', 'open-release-request', '--format', 'json'], worktreeDir);
-        });
-      } catch (error) {
-        core.info(
-          `open-next-cut skipped or had no pending changesets: ${error instanceof Error ? error.message : String(error)}`,
-        );
+        } catch (error) {
+          core.info(
+            `open-next-cut skipped or had no pending changesets: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
       }
-    }
+    });
   }
 
   core.setOutput('result', 'success');

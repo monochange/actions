@@ -1,0 +1,1 @@
+function e(e){try{return JSON.parse(e)}catch{return}}function t(e){let t=e.trim();if(t.startsWith(`{`)||t.startsWith(`[`))return t;let n=t.match(/```(?:json)?\s*({[\s\S]*?}|\[[\s\S]*?)\s*```/);if(n?.[1])return n[1].trim();let r=t.match(/({[\s\S]*?}|\[[\s\S]*?)/);if(r?.[1])return r[1].trim()}function n(n){return e(t(n)||n)}export{e as n,n as t};

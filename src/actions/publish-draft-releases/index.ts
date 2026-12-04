@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, type Dirent } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, type Dirent } from 'node:fs';
 import { join } from 'node:path';
 
 import * as core from '@actions/core';
@@ -10,18 +10,6 @@ import { sleep } from './delay';
 
 const DEFAULT_MAX_ATTEMPTS = 5;
 const BACKOFF_BASE_MS = 10_000;
-
-/**
- * Select release targets from a monochange release record whose `tag_name`
- * matches the primary tag. `jq` applies this to every `.monochange/releases`
- * record passed on the command line.
- */
-export const RELEASE_RECORD_FILTER = [
-  'select(any(.release_targets[]?; .tag_name == $tag))',
-  '.release_targets[]',
-  'select(.release == true)',
-  '.tag_name',
-].join(' | ');
 
 /** A GitHub release only ever moves from draft to public, never back. */
 type ReleaseState = 'draft' | 'missing' | 'public';
@@ -315,8 +303,43 @@ function findReleaseRecords(workingDirectory: string): string[] {
     .filter((path) => existsSync(path));
 }
 
+/** Select related release tags from a parsed monochange release record. */
+export function selectRelatedTagsFromRecord(record: unknown, primaryTag: string): string[] {
+  if (typeof record !== 'object' || record === null || !('release_targets' in record)) {
+    return [];
+  }
+
+  const targets = (record as { release_targets?: unknown }).release_targets;
+
+  if (!Array.isArray(targets)) {
+    return [];
+  }
+
+  const ownsPrimary = targets.some(
+    (target) =>
+      typeof target === 'object' &&
+      target !== null &&
+      (target as { tag_name?: unknown }).tag_name === primaryTag,
+  );
+
+  if (!ownsPrimary) {
+    return [];
+  }
+
+  return targets
+    .filter(
+      (target): target is { release: true; tag_name: string } =>
+        typeof target === 'object' &&
+        target !== null &&
+        (target as { release?: unknown }).release === true &&
+        typeof (target as { tag_name?: unknown }).tag_name === 'string' &&
+        (target as { tag_name: string }).tag_name.trim() !== '',
+    )
+    .map((target) => target.tag_name.trim());
+}
+
 /** Read the other release tags from the monochange record that owns the primary tag. */
-async function readRelatedTags(inputs: PublishDraftReleasesInputs): Promise<string[]> {
+function readRelatedTags(inputs: PublishDraftReleasesInputs): string[] {
   const records = findReleaseRecords(inputs.workingDirectory);
 
   if (records.length === 0) {
@@ -325,39 +348,20 @@ async function readRelatedTags(inputs: PublishDraftReleasesInputs): Promise<stri
     return [];
   }
 
-  let result: ExecResult;
+  const tags: string[] = [];
 
-  try {
-    result = await exec('jq', [
-      '-r',
-      '--arg',
-      'tag',
-      inputs.releaseTag,
-      RELEASE_RECORD_FILTER,
-      '--',
-      ...records,
-    ]);
-  } catch (error) {
-    core.warning(
-      `Could not read the monochange release record; publishing only the primary release: ${errorMessage(error)}`,
-    );
+  for (const recordPath of records) {
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(recordPath, 'utf8'));
+      tags.push(...selectRelatedTagsFromRecord(parsed, inputs.releaseTag));
+    } catch (error) {
+      core.warning(
+        `Could not read the monochange release record; publishing only the primary release: ${errorMessage(error)}`,
+      );
 
-    return [];
+      return [];
+    }
   }
-
-  if (result.exitCode !== 0) {
-    const message = commandOutput(result) || `jq exited with code ${result.exitCode}.`;
-    core.warning(
-      `Could not read the monochange release record; publishing only the primary release: ${message}`,
-    );
-
-    return [];
-  }
-
-  const tags = result.stdout
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line !== '');
 
   if (tags.length === 0) {
     core.info(
@@ -368,14 +372,14 @@ async function readRelatedTags(inputs: PublishDraftReleasesInputs): Promise<stri
   return tags;
 }
 
-async function collectTargetTags(inputs: PublishDraftReleasesInputs): Promise<string[]> {
+function collectTargetTags(inputs: PublishDraftReleasesInputs): string[] {
   const tags = [inputs.releaseTag];
 
   if (!inputs.publishRelated) {
     return tags;
   }
 
-  for (const tag of await readRelatedTags(inputs)) {
+  for (const tag of readRelatedTags(inputs)) {
     if (!tags.includes(tag)) {
       tags.push(tag);
     }
@@ -419,13 +423,11 @@ export async function runPublishDraftReleases(): Promise<void> {
     core.setSecret(inputs.githubToken);
   }
 
-  const tags = await collectTargetTags(inputs);
-  const results: TagResult[] = [];
+  const tags = collectTargetTags(inputs);
+  const results = await Promise.all(tags.map(async (tag) => publishTag(tag, inputs)));
 
-  for (const tag of tags) {
-    const result = await publishTag(tag, inputs);
-    results.push(result);
-    reportResult(result, tag === inputs.releaseTag);
+  for (const result of results) {
+    reportResult(result, result.tag === inputs.releaseTag);
   }
 
   const publishedTags = results
