@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file.
 
 This changelog is managed by [monochange](https://github.com/monochange/monochange).
 
+## [0.12.5](https://github.com/monochange/actions/releases/tag/v0.12.5) (2026-12-04)
+
+### 🐛 Fixed
+
+- **Forward CLI stderr in the ci action, fix on-error fallback wording, hand off the decision ledger to verify, and pin monochange 0.24.0.** `setup-monochange` now downloads monochange 0.24.0, the first release containing [monochange#926](https://github.com/monochange/monochange/pull/926).
+  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #157](https://github.com/monochange/actions/pull/157)
+
+#### Speed up `publish-draft-releases`, `post-merge-release`, and `ci` verify runtime:
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #158](https://github.com/monochange/actions/pull/158)
+
+- Parse `.monochange/releases/*.json` in-process in `publish-draft-releases` instead of spawning `jq`, and publish related draft releases concurrently.
+- Reuse a single detached git worktree across `sync-release` and `open-next-cut` in `post-merge-release`.
+- Run pending `monochange ci verify` checks concurrently instead of sequentially.
+
+#### Replace Actions SDK dependencies with native Node 24 shims, lazy action dispatch, and atomic CLI caching
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #159](https://github.com/monochange/actions/pull/159)
+
+Replaces the heavy `@actions/github`, `@actions/core`, and `@actions/exec` runtime bundles with zero-dependency native Node 24 implementations (`src/shared/github.ts`, `src/shared/actions-core.ts`, `src/shared/actions-exec.ts`), switches `src/main.ts` to lazy dynamic-`import()` dispatch across all 18 action variants, and enables minification and tree-shaking in `tsdown.config.ts`.
+
+Also caches downloaded `monochange` binaries atomically under `tmpdir()` with `.integrity` verification, exports the verified binary directory onto `PATH` via `core.addPath` for downstream steps, parallelizes independent GitHub API and git calls, and batches `git fetch` and `cherry-pick` operations in `merge`.
+
 ## [0.12.4](https://github.com/monochange/actions/releases/tag/v0.12.4) (2026-11-28)
 
 ### 🚀 Feature
