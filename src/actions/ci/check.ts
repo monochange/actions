@@ -2,7 +2,7 @@ import * as core from '@actions/core';
 
 import { exec } from '../../shared/exec';
 import type { CiInputs } from './inputs';
-import { failureDetail } from './support';
+import { failureDetail, forwardStderr } from './support';
 
 /**
  * Run `monochange ci check` against the consumer's configuration and the
@@ -19,10 +19,17 @@ export async function runCheck(command: string, inputs: CiInputs): Promise<void>
   const result = await exec(command, args, { cwd: inputs.workingDirectory });
 
   if (result.exitCode !== 0) {
+    forwardStderr(result.stderr, { omitErrorCommands: true });
+
     throw new Error(`monochange ci check failed: ${failureDetail(result)}`);
   }
 
-  core.info(result.stdout.trim());
+  forwardStderr(result.stderr);
+
+  if (result.stdout.trim() !== '') {
+    core.info(result.stdout.trim());
+  }
+
   core.setOutput('result', 'success');
 }
 

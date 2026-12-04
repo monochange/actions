@@ -218,7 +218,7 @@ inputs:
     required: false
     default: ''
   on-error:
-    description: 'Reaction to a ci decide failure: run-all runs every job (default), fail fails the step.'
+    description: 'Reaction to a ci decide failure: run-all fails open so default-run jobs run and default-skip jobs stay skipped (default), fail fails the step.'
     required: false
     default: 'run-all'
   auth-token:
@@ -331,7 +331,7 @@ outputs:
   affected-packages:
     description: 'For ci decide mode, JSON array of affected package ids.'
   run-all:
-    description: 'For ci decide mode, true when every job should run, including when the action fails open with on-error: run-all.'
+    description: 'For ci decide mode, true for whole-run triggers (such as [ci.run_everything]), or when the action fails open with on-error: run-all.'
   target-tags:
     description: 'For publish-draft-releases, JSON array of release tags this run inspected.'
   published-tags:
