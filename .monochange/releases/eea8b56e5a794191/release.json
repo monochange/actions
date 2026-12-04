@@ -1,0 +1,395 @@
+{
+  "schema_version": "0.11",
+  "kind": "monochange.releaseRecord",
+  "created_at": "2026-12-04T07:36:42Z",
+  "command": "release",
+  "version": "0.12.5",
+  "versions": {
+    "actions": "0.12.5"
+  },
+  "release_targets": [
+    {
+      "id": "actions",
+      "kind": "package",
+      "version": "0.12.5",
+      "version_format": "primary",
+      "tag": true,
+      "release": true,
+      "tag_name": "v0.12.5",
+      "rendered_title": "v0.12.5 (2026-12-04)",
+      "rendered_changelog_title": "[0.12.5](https://github.com/monochange/actions/releases/tag/v0.12.5) (2026-12-04)",
+      "members": [
+        "actions"
+      ],
+      "floating_tags": [
+        "v{{ major }}.{{ minor }}",
+        "v{{ major }}"
+      ]
+    }
+  ],
+  "released_packages": [
+    "actions"
+  ],
+  "changed_files": [
+    "changelog.md",
+    "package.json"
+  ],
+  "package_publications": [],
+  "updated_changelogs": [
+    "changelog.md"
+  ],
+  "deleted_changesets": [
+    ".changeset/1796140753-actions.md",
+    ".changeset/perf-actions-parallel-runtime.md",
+    ".changeset/perf-native-shims-lazy-dispatch.md"
+  ],
+  "changesets": [
+    {
+      "path": ".changeset/1796140753-actions.md",
+      "summary": "Forward CLI stderr in the ci action, fix on-error fallback wording, hand off the decision ledger to verify, and pin monochange 0.24.0",
+      "details": "`setup-monochange` now downloads monochange 0.24.0, the first release containing [monochange#926](https://github.com/monochange/monochange/pull/926).",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "patch",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "patch"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "6639294cdf585babd9364bb634c775fafcab19ba",
+            "short_sha": "6639294",
+            "url": "https://github.com/monochange/actions/commit/6639294cdf585babd9364bb634c775fafcab19ba",
+            "authored_at": "2026-12-01T16:02:32Z",
+            "committed_at": "2026-12-01T16:02:32Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "ifiokotung@gmail.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#157",
+            "title": "fix(ci): forward gate stderr and pass the decision ledger to verify",
+            "url": "https://github.com/monochange/actions/pull/157",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "62c446a3e504e07fc465024bd338151ae33aa52c",
+            "short_sha": "62c446a",
+            "url": "https://github.com/monochange/actions/commit/62c446a3e504e07fc465024bd338151ae33aa52c",
+            "authored_at": "2026-12-04T07:31:37Z",
+            "committed_at": "2026-12-04T07:31:37Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "ifiokotung@gmail.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#157",
+            "title": "fix(ci): forward gate stderr and pass the decision ledger to verify",
+            "url": "https://github.com/monochange/actions/pull/157",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/perf-actions-parallel-runtime.md",
+      "summary": "Speed up `publish-draft-releases`, `post-merge-release`, and `ci` verify runtime:",
+      "details": "- Parse `.monochange/releases/*.json` in-process in `publish-draft-releases` instead of spawning `jq`, and publish related draft releases concurrently.\n- Reuse a single detached git worktree across `sync-release` and `open-next-cut` in `post-merge-release`.\n- Run pending `monochange ci verify` checks concurrently instead of sequentially.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "patch",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "patch"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "4ad11757f45935fac008f600e1ca93e41557fdf7",
+            "short_sha": "4ad1175",
+            "url": "https://github.com/monochange/actions/commit/4ad11757f45935fac008f600e1ca93e41557fdf7",
+            "authored_at": "2026-12-03T14:38:00Z",
+            "committed_at": "2026-12-03T14:38:00Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#158",
+            "title": "perf: parallelize draft release publishing, ci verify, and reuse post-merge worktree",
+            "url": "https://github.com/monochange/actions/pull/158",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "4ad11757f45935fac008f600e1ca93e41557fdf7",
+            "short_sha": "4ad1175",
+            "url": "https://github.com/monochange/actions/commit/4ad11757f45935fac008f600e1ca93e41557fdf7",
+            "authored_at": "2026-12-03T14:38:00Z",
+            "committed_at": "2026-12-03T14:38:00Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#158",
+            "title": "perf: parallelize draft release publishing, ci verify, and reuse post-merge worktree",
+            "url": "https://github.com/monochange/actions/pull/158",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/perf-native-shims-lazy-dispatch.md",
+      "summary": "Replace Actions SDK dependencies with native Node 24 shims, lazy action dispatch, and atomic CLI caching",
+      "details": "Replaces the heavy `@actions/github`, `@actions/core`, and `@actions/exec` runtime bundles with zero-dependency native Node 24 implementations (`src/shared/github.ts`, `src/shared/actions-core.ts`, `src/shared/actions-exec.ts`), switches `src/main.ts` to lazy dynamic-`import()` dispatch across all 18 action variants, and enables minification and tree-shaking in `tsdown.config.ts`.\n\nAlso caches downloaded `monochange` binaries atomically under `tmpdir()` with `.integrity` verification, exports the verified binary directory onto `PATH` via `core.addPath` for downstream steps, parallelizes independent GitHub API and git calls, and batches `git fetch` and `cherry-pick` operations in `merge`.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "patch",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "patch"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "04716b312c211e6e288f70f58fdb710a7698b53e",
+            "short_sha": "04716b3",
+            "url": "https://github.com/monochange/actions/commit/04716b312c211e6e288f70f58fdb710a7698b53e",
+            "authored_at": "2026-12-03T12:59:36Z",
+            "committed_at": "2026-12-03T13:14:42Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#159",
+            "title": "perf: replace actions sdk with native node 24 shims, lazy dispatch, and parallel runtime",
+            "url": "https://github.com/monochange/actions/pull/159",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "04716b312c211e6e288f70f58fdb710a7698b53e",
+            "short_sha": "04716b3",
+            "url": "https://github.com/monochange/actions/commit/04716b312c211e6e288f70f58fdb710a7698b53e",
+            "authored_at": "2026-12-03T12:59:36Z",
+            "committed_at": "2026-12-03T13:14:42Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#159",
+            "title": "perf: replace actions sdk with native node 24 shims, lazy dispatch, and parallel runtime",
+            "url": "https://github.com/monochange/actions/pull/159",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    }
+  ],
+  "changelogs": [
+    {
+      "owner_id": "actions",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "changelog.md",
+      "format": "monochange",
+      "notes": {
+        "title": "[0.12.5](https://github.com/monochange/actions/releases/tag/v0.12.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "🐛 Fixed",
+            "collapsed": false,
+            "entries": [
+              "- **Forward CLI stderr in the ci action, fix on-error fallback wording, hand off the decision ledger to verify, and pin monochange 0.24.0.** `setup-monochange` now downloads monochange 0.24.0, the first release containing [monochange#926](https://github.com/monochange/monochange/pull/926).\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #157](https://github.com/monochange/actions/pull/157)",
+              "#### Speed up `publish-draft-releases`, `post-merge-release`, and `ci` verify runtime:\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #158](https://github.com/monochange/actions/pull/158)\n\n- Parse `.monochange/releases/*.json` in-process in `publish-draft-releases` instead of spawning `jq`, and publish related draft releases concurrently.\n- Reuse a single detached git worktree across `sync-release` and `open-next-cut` in `post-merge-release`.\n- Run pending `monochange ci verify` checks concurrently instead of sequentially.",
+              "#### Replace Actions SDK dependencies with native Node 24 shims, lazy action dispatch, and atomic CLI caching\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #159](https://github.com/monochange/actions/pull/159)\n\nReplaces the heavy `@actions/github`, `@actions/core`, and `@actions/exec` runtime bundles with zero-dependency native Node 24 implementations (`src/shared/github.ts`, `src/shared/actions-core.ts`, `src/shared/actions-exec.ts`), switches `src/main.ts` to lazy dynamic-`import()` dispatch across all 18 action variants, and enables minification and tree-shaking in `tsdown.config.ts`.\n\nAlso caches downloaded `monochange` binaries atomically under `tmpdir()` with `.integrity` verification, exports the verified binary directory onto `PATH` via `core.addPath` for downstream steps, parallelizes independent GitHub API and git calls, and batches `git fetch` and `cherry-pick` operations in `merge`."
+            ]
+          }
+        ]
+      },
+      "rendered": "## [0.12.5](https://github.com/monochange/actions/releases/tag/v0.12.5) (2026-12-04)\n\n### 🐛 Fixed\n\n- **Forward CLI stderr in the ci action, fix on-error fallback wording, hand off the decision ledger to verify, and pin monochange 0.24.0.** `setup-monochange` now downloads monochange 0.24.0, the first release containing [monochange#926](https://github.com/monochange/monochange/pull/926).\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #157](https://github.com/monochange/actions/pull/157)\n#### Speed up `publish-draft-releases`, `post-merge-release`, and `ci` verify runtime:\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #158](https://github.com/monochange/actions/pull/158)\n\n- Parse `.monochange/releases/*.json` in-process in `publish-draft-releases` instead of spawning `jq`, and publish related draft releases concurrently.\n- Reuse a single detached git worktree across `sync-release` and `open-next-cut` in `post-merge-release`.\n- Run pending `monochange ci verify` checks concurrently instead of sequentially.\n\n#### Replace Actions SDK dependencies with native Node 24 shims, lazy action dispatch, and atomic CLI caching\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #159](https://github.com/monochange/actions/pull/159)\n\nReplaces the heavy `@actions/github`, `@actions/core`, and `@actions/exec` runtime bundles with zero-dependency native Node 24 implementations (`src/shared/github.ts`, `src/shared/actions-core.ts`, `src/shared/actions-exec.ts`), switches `src/main.ts` to lazy dynamic-`import()` dispatch across all 18 action variants, and enables minification and tree-shaking in `tsdown.config.ts`.\n\nAlso caches downloaded `monochange` binaries atomically under `tmpdir()` with `.integrity` verification, exports the verified binary directory onto `PATH` via `core.addPath` for downstream steps, parallelizes independent GitHub API and git calls, and batches `git fetch` and `cherry-pick` operations in `merge`."
+    }
+  ],
+  "provider": {
+    "kind": "github",
+    "owner": "monochange",
+    "repo": "actions",
+    "host": null
+  }
+}
