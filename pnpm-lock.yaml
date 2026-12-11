@@ -20,8 +20,8 @@ importers:
         version: 3.0.0
     devDependencies:
       '@monochange/cli':
-        specifier: 0.24.0
-        version: 0.24.0
+        specifier: 0.26.0
+        version: 0.26.0
       '@rslint/tsgo':
         specifier: ^0.7.3
         version: 0.7.3
@@ -136,52 +136,52 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@monochange/cli-darwin-arm64@0.24.0':
-    resolution: {integrity: sha512-ZQvas9eq76v5NCmIOeyoccl2EgGo5F+XGGSstn2I20pxFYXkaRxiqYP95acAWU8bFbnR8/liouXs0BJ5TIWaZw==}
+  '@monochange/cli-darwin-arm64@0.26.0':
+    resolution: {integrity: sha512-Bqvc4sqrLnpT9XSyqclyi4QiE/u8rc4akdmhDWeKNSl3Kcxoi/SMfDTiRuSApMps05xFCccg3jOdVPANpplpVw==}
     cpu: [arm64]
     os: [darwin]
 
-  '@monochange/cli-darwin-x64@0.24.0':
-    resolution: {integrity: sha512-VuW4RhfkEqi2EMQLZu5eXIiVnQMwoVQOERRZ2Pi+4u1BeZpR3lH/uv/N6JMxmojpwUcHzMgumRtJKFqgb1pbJg==}
+  '@monochange/cli-darwin-x64@0.26.0':
+    resolution: {integrity: sha512-VW2vC5SDt7yWl5UL9/nTk5jIPWic54EBoYs7ZCL+ZarVwGdFYuZgLNHfis3s8dXYJslSaGvFLGJs47RtISfmEQ==}
     cpu: [x64]
     os: [darwin]
 
-  '@monochange/cli-linux-arm64-gnu@0.24.0':
-    resolution: {integrity: sha512-1FJDJEdtJs6Y45kIHM55Hb3ZaxVTZO4uqI1/6DxDZpSwex8ths07M5/aq/Xz3kvZjkNbOqTKlhmb2sQjApNkag==}
+  '@monochange/cli-linux-arm64-gnu@0.26.0':
+    resolution: {integrity: sha512-A5t6SqeW7z7essjaCyb8SDwTCFHw+PNagFL7E2up59ISQGmmosuOqzVt5VrlkyqA3G5Q04W9IQE3EqhJrUGsIw==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@monochange/cli-linux-arm64-musl@0.24.0':
-    resolution: {integrity: sha512-QmdmwzzOkqNRihxZTcnX9DLyMl9sMPjZC+d0Ca2aJeQBXRADvPAH3q8wrDzIQDdN4HFbAxD1Bpka/Mzwwut8cA==}
+  '@monochange/cli-linux-arm64-musl@0.26.0':
+    resolution: {integrity: sha512-Tj2gDPQ5YRESZqjja+98Gd7WRw4NT3EwgprhplVYCXLR01hl/jK96dDcowCPDKhWpPtxkgGXVFzGZtVxGGxHkQ==}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@monochange/cli-linux-x64-gnu@0.24.0':
-    resolution: {integrity: sha512-TnP7vTSnz11Nm/Fv7WWexJtJWXVkgdNYEC3A1yE7NMBiM0B30YJyPmTocQpgQ0XGGVcS002TtwEs57yXCak0Jw==}
+  '@monochange/cli-linux-x64-gnu@0.26.0':
+    resolution: {integrity: sha512-fkxPXfGDNktjIeCQSy4LSZyuIQwR7B0gYGuYObRt2xx5uflaZn58LrQExRqoN0BS7iOb0plSwco7xobyzuNjYQ==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@monochange/cli-linux-x64-musl@0.24.0':
-    resolution: {integrity: sha512-esau3Ct/ElgLRwt7jsZ/IwBK9zGNUQ5L0pF+gsBBzotvRM0+LNYo3pAaABwrOdYySfPD5gTPBeXBKfT/adx1vw==}
+  '@monochange/cli-linux-x64-musl@0.26.0':
+    resolution: {integrity: sha512-Z+tYSFlGlBOVgl57a8POz+S+cGuO8qeqhtbYCzGs/ZU7T6uJblTwblvTSuhGVOJEBBxa+7lozTn1eFMO8IXvHg==}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@monochange/cli-win32-arm64-msvc@0.24.0':
-    resolution: {integrity: sha512-c5pIcaR2BMbLkQsQAvilLWwbpovLPUpNA5K06age+F0X7kxJsvevQIZrL6wz+YGngzxhvx0oT4nAnSYdl+iHDw==}
+  '@monochange/cli-win32-arm64-msvc@0.26.0':
+    resolution: {integrity: sha512-zGNz11aV27QgfDqyb4heQU/P5AXBMDZzrzUGrIRFNiny3lpdDfTiQat0sj7aYsbIXF4Yb0+2Pnl+FpB00YaYWQ==}
     cpu: [arm64]
     os: [win32]
 
-  '@monochange/cli-win32-x64-msvc@0.24.0':
-    resolution: {integrity: sha512-UrFy0NkPluy2nfVTr43PlHja7DpN4wu/rAN5Bg79dSmrYJJcHqsqTlRNNrK9hqhVCP/1TRb8DvaKU4dGHAtjzQ==}
+  '@monochange/cli-win32-x64-msvc@0.26.0':
+    resolution: {integrity: sha512-9MoQC1HZYCFXaGpislnzQP4NV3yhFAKo6MVYNsPQX59WMB4vnO+8UMoPFnN2peZ7l+OQlWHVA+5Cj6FPWN3H/w==}
     cpu: [x64]
     os: [win32]
 
-  '@monochange/cli@0.24.0':
-    resolution: {integrity: sha512-ZEuakgGDKXRdU37uSfc8GX4wJAGLO4m1CgEG0t9PkWYEjPbgEoxtax91tP8yETZsECTMns20QGCPJHAtzbobkw==}
+  '@monochange/cli@0.26.0':
+    resolution: {integrity: sha512-gqNmSwvGnEwBUQRApSArhiE07msZ7q9UWl7cwoL1D5yKoffRr1Pc3PcXUAh+6zOuyl+PGmBMwZJfgdcb39QKGw==}
     engines: {node: '>=18'}
     hasBin: true
 
@@ -2178,40 +2178,40 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
 
-  '@monochange/cli-darwin-arm64@0.24.0':
+  '@monochange/cli-darwin-arm64@0.26.0':
     optional: true
 
-  '@monochange/cli-darwin-x64@0.24.0':
+  '@monochange/cli-darwin-x64@0.26.0':
     optional: true
 
-  '@monochange/cli-linux-arm64-gnu@0.24.0':
+  '@monochange/cli-linux-arm64-gnu@0.26.0':
     optional: true
 
-  '@monochange/cli-linux-arm64-musl@0.24.0':
+  '@monochange/cli-linux-arm64-musl@0.26.0':
     optional: true
 
-  '@monochange/cli-linux-x64-gnu@0.24.0':
+  '@monochange/cli-linux-x64-gnu@0.26.0':
     optional: true
 
-  '@monochange/cli-linux-x64-musl@0.24.0':
+  '@monochange/cli-linux-x64-musl@0.26.0':
     optional: true
 
-  '@monochange/cli-win32-arm64-msvc@0.24.0':
+  '@monochange/cli-win32-arm64-msvc@0.26.0':
     optional: true
 
-  '@monochange/cli-win32-x64-msvc@0.24.0':
+  '@monochange/cli-win32-x64-msvc@0.26.0':
     optional: true
 
-  '@monochange/cli@0.24.0':
+  '@monochange/cli@0.26.0':
     optionalDependencies:
-      '@monochange/cli-darwin-arm64': 0.24.0
-      '@monochange/cli-darwin-x64': 0.24.0
-      '@monochange/cli-linux-arm64-gnu': 0.24.0
-      '@monochange/cli-linux-arm64-musl': 0.24.0
-      '@monochange/cli-linux-x64-gnu': 0.24.0
-      '@monochange/cli-linux-x64-musl': 0.24.0
-      '@monochange/cli-win32-arm64-msvc': 0.24.0
-      '@monochange/cli-win32-x64-msvc': 0.24.0
+      '@monochange/cli-darwin-arm64': 0.26.0
+      '@monochange/cli-darwin-x64': 0.26.0
+      '@monochange/cli-linux-arm64-gnu': 0.26.0
+      '@monochange/cli-linux-arm64-musl': 0.26.0
+      '@monochange/cli-linux-x64-gnu': 0.26.0
+      '@monochange/cli-linux-x64-musl': 0.26.0
+      '@monochange/cli-win32-arm64-msvc': 0.26.0
+      '@monochange/cli-win32-x64-msvc': 0.26.0
 
   '@napi-rs/wasm-runtime@1.2.6(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)':
     dependencies:
