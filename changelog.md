@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 This changelog is managed by [monochange](https://github.com/monochange/monochange).
 
+## [0.12.6](https://github.com/monochange/actions/releases/tag/v0.12.6) (2026-12-11)
+
+### 🐛 Fixed
+
+- **Pin monochange CLI 0.26.0 in package manifest, workspace allowlist, lockfile, and bundled action fallback.** `setup-monochange` now downloads monochange 0.26.0, and the bundled fallback release and SHA-512 integrities move with it. monochange 0.26.0 keeps the `monochange.toml` schema and CLI flags these actions call, so the variant surface is unchanged.
+  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #166](https://github.com/monochange/actions/pull/166)
+
 ## [0.12.5](https://github.com/monochange/actions/releases/tag/v0.12.5) (2026-12-04)
 
 ### 🐛 Fixed
