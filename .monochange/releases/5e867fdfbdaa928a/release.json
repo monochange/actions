@@ -1,0 +1,181 @@
+{
+  "schema_version": "0.12",
+  "kind": "monochange.releaseRecord",
+  "created_at": "2026-12-11T08:24:38Z",
+  "command": "release",
+  "version": "0.12.6",
+  "versions": {
+    "actions": "0.12.6"
+  },
+  "release_targets": [
+    {
+      "id": "actions",
+      "kind": "package",
+      "version": "0.12.6",
+      "version_format": "primary",
+      "tag": true,
+      "release": true,
+      "tag_name": "v0.12.6",
+      "rendered_title": "v0.12.6 (2026-12-11)",
+      "rendered_changelog_title": "[0.12.6](https://github.com/monochange/actions/releases/tag/v0.12.6) (2026-12-11)",
+      "members": [
+        "actions"
+      ],
+      "floating_tags": [
+        "v{{ major }}.{{ minor }}",
+        "v{{ major }}"
+      ]
+    }
+  ],
+  "released_packages": [
+    "actions"
+  ],
+  "changed_files": [
+    "changelog.md",
+    "package.json"
+  ],
+  "package_publications": [],
+  "updated_changelogs": [
+    "changelog.md"
+  ],
+  "deleted_changesets": [
+    ".changeset/1796976778-actions.md"
+  ],
+  "changesets": [
+    {
+      "path": ".changeset/1796976778-actions.md",
+      "summary": "Pin monochange CLI 0.26.0 in package manifest, workspace allowlist, lockfile, and bundled action fallback",
+      "details": "`setup-monochange` now downloads monochange 0.26.0, and the bundled fallback release and SHA-512 integrities move with it. monochange 0.26.0 keeps the `monochange.toml` schema and CLI flags these actions call, so the variant surface is unchanged.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "patch",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "patch"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "5e7b27c93cbf694b87a7bb86d55999cfbf86ca01",
+            "short_sha": "5e7b27c",
+            "url": "https://github.com/monochange/actions/commit/5e7b27c93cbf694b87a7bb86d55999cfbf86ca01",
+            "authored_at": "2026-12-11T08:20:24Z",
+            "committed_at": "2026-12-11T08:20:24Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "ifiokotung@gmail.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#166",
+            "title": "chore(ci): pin monochange CLI to 0.26.0",
+            "url": "https://github.com/monochange/actions/pull/166",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "5e7b27c93cbf694b87a7bb86d55999cfbf86ca01",
+            "short_sha": "5e7b27c",
+            "url": "https://github.com/monochange/actions/commit/5e7b27c93cbf694b87a7bb86d55999cfbf86ca01",
+            "authored_at": "2026-12-11T08:20:24Z",
+            "committed_at": "2026-12-11T08:20:24Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "ifiokotung@gmail.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#166",
+            "title": "chore(ci): pin monochange CLI to 0.26.0",
+            "url": "https://github.com/monochange/actions/pull/166",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    }
+  ],
+  "changelogs": [
+    {
+      "owner_id": "actions",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "changelog.md",
+      "format": "monochange",
+      "notes": {
+        "title": "[0.12.6](https://github.com/monochange/actions/releases/tag/v0.12.6) (2026-12-11)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "🐛 Fixed",
+            "collapsed": false,
+            "entries": [
+              "- **Pin monochange CLI 0.26.0 in package manifest, workspace allowlist, lockfile, and bundled action fallback.** `setup-monochange` now downloads monochange 0.26.0, and the bundled fallback release and SHA-512 integrities move with it. monochange 0.26.0 keeps the `monochange.toml` schema and CLI flags these actions call, so the variant surface is unchanged.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #166](https://github.com/monochange/actions/pull/166)"
+            ]
+          }
+        ]
+      },
+      "rendered": "## [0.12.6](https://github.com/monochange/actions/releases/tag/v0.12.6) (2026-12-11)\n\n### 🐛 Fixed\n\n- **Pin monochange CLI 0.26.0 in package manifest, workspace allowlist, lockfile, and bundled action fallback.** `setup-monochange` now downloads monochange 0.26.0, and the bundled fallback release and SHA-512 integrities move with it. monochange 0.26.0 keeps the `monochange.toml` schema and CLI flags these actions call, so the variant surface is unchanged.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #166](https://github.com/monochange/actions/pull/166)"
+    }
+  ],
+  "provider": {
+    "kind": "github",
+    "owner": "monochange",
+    "repo": "actions",
+    "host": null
+  }
+}
