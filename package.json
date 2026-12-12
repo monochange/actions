@@ -37,7 +37,7 @@
     "oxfmt": "^0.46.0",
     "oxlint": "^1.61.0",
     "oxlint-tsgolint": "^7.0.2007",
-    "tsdown": "^0.23.7",
+    "tsdown": "^0.23.8",
     "typescript": "^7.0.2",
     "vite": "8.3.8",
     "vite-plus": "^1.6.0",
