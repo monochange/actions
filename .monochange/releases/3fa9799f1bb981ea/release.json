@@ -1,0 +1,181 @@
+{
+  "schema_version": "0.12",
+  "kind": "monochange.releaseRecord",
+  "created_at": "2026-12-13T09:51:58Z",
+  "command": "release",
+  "version": "0.12.7",
+  "versions": {
+    "actions": "0.12.7"
+  },
+  "release_targets": [
+    {
+      "id": "actions",
+      "kind": "package",
+      "version": "0.12.7",
+      "version_format": "primary",
+      "tag": true,
+      "release": true,
+      "tag_name": "v0.12.7",
+      "rendered_title": "v0.12.7 (2026-12-13)",
+      "rendered_changelog_title": "[0.12.7](https://github.com/monochange/actions/releases/tag/v0.12.7) (2026-12-13)",
+      "members": [
+        "actions"
+      ],
+      "floating_tags": [
+        "v{{ major }}.{{ minor }}",
+        "v{{ major }}"
+      ]
+    }
+  ],
+  "released_packages": [
+    "actions"
+  ],
+  "changed_files": [
+    "changelog.md",
+    "package.json"
+  ],
+  "package_publications": [],
+  "updated_changelogs": [
+    "changelog.md"
+  ],
+  "deleted_changesets": [
+    ".changeset/optimize-actions-performance-and-bundle-size.md"
+  ],
+  "changesets": [
+    {
+      "path": ".changeset/optimize-actions-performance-and-bundle-size.md",
+      "summary": "Reduce action subprocess, API, and bundle overhead",
+      "details": "Optimize runtime execution and trim unused code across the published GitHub Actions bundle:\n\n- Buffer child process output with `Buffer[]` and `Buffer.concat` in `src/shared/exec.ts` instead of repeated string concatenation.\n- Eliminate redundant `git rev-parse`, `git merge-base`, and `octokit.rest.pulls.get` calls in the `merge` and `fail-when` actions, and lazily resolve GitHub context and the `monochange` binary in `ci` only when needed.\n- Cache the `gh` CLI environment once per run and short-circuit release-record lookup in `publish-draft-releases`.\n- Deduplicate shared `isRecord`, `parseRepository`, and `getOptionalInput` helpers across actions, and remove dead `Summary` and `runMcCommand`/`runMcJsonCommand` exports from the shared runtime.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "patch",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "patch"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "64c242e64cde3341e2cff9f8c748ecddfae4cbd6",
+            "short_sha": "64c242e",
+            "url": "https://github.com/monochange/actions/commit/64c242e64cde3341e2cff9f8c748ecddfae4cbd6",
+            "authored_at": "2026-12-13T09:50:10Z",
+            "committed_at": "2026-12-13T09:50:10Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#169",
+            "title": "perf(actions): optimize runtime overhead, shrink bundle, and remove redundant tests",
+            "url": "https://github.com/monochange/actions/pull/169",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "64c242e64cde3341e2cff9f8c748ecddfae4cbd6",
+            "short_sha": "64c242e",
+            "url": "https://github.com/monochange/actions/commit/64c242e64cde3341e2cff9f8c748ecddfae4cbd6",
+            "authored_at": "2026-12-13T09:50:10Z",
+            "committed_at": "2026-12-13T09:50:10Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#169",
+            "title": "perf(actions): optimize runtime overhead, shrink bundle, and remove redundant tests",
+            "url": "https://github.com/monochange/actions/pull/169",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    }
+  ],
+  "changelogs": [
+    {
+      "owner_id": "actions",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "changelog.md",
+      "format": "monochange",
+      "notes": {
+        "title": "[0.12.7](https://github.com/monochange/actions/releases/tag/v0.12.7) (2026-12-13)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "🐛 Fixed",
+            "collapsed": false,
+            "entries": [
+              "#### Reduce action subprocess, API, and bundle overhead\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #169](https://github.com/monochange/actions/pull/169)\n\nOptimize runtime execution and trim unused code across the published GitHub Actions bundle:\n\n- Buffer child process output with `Buffer[]` and `Buffer.concat` in `src/shared/exec.ts` instead of repeated string concatenation.\n- Eliminate redundant `git rev-parse`, `git merge-base`, and `octokit.rest.pulls.get` calls in the `merge` and `fail-when` actions, and lazily resolve GitHub context and the `monochange` binary in `ci` only when needed.\n- Cache the `gh` CLI environment once per run and short-circuit release-record lookup in `publish-draft-releases`.\n- Deduplicate shared `isRecord`, `parseRepository`, and `getOptionalInput` helpers across actions, and remove dead `Summary` and `runMcCommand`/`runMcJsonCommand` exports from the shared runtime."
+            ]
+          }
+        ]
+      },
+      "rendered": "## [0.12.7](https://github.com/monochange/actions/releases/tag/v0.12.7) (2026-12-13)\n\n### 🐛 Fixed\n\n#### Reduce action subprocess, API, and bundle overhead\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #169](https://github.com/monochange/actions/pull/169)\n\nOptimize runtime execution and trim unused code across the published GitHub Actions bundle:\n\n- Buffer child process output with `Buffer[]` and `Buffer.concat` in `src/shared/exec.ts` instead of repeated string concatenation.\n- Eliminate redundant `git rev-parse`, `git merge-base`, and `octokit.rest.pulls.get` calls in the `merge` and `fail-when` actions, and lazily resolve GitHub context and the `monochange` binary in `ci` only when needed.\n- Cache the `gh` CLI environment once per run and short-circuit release-record lookup in `publish-draft-releases`.\n- Deduplicate shared `isRecord`, `parseRepository`, and `getOptionalInput` helpers across actions, and remove dead `Summary` and `runMcCommand`/`runMcJsonCommand` exports from the shared runtime."
+    }
+  ],
+  "provider": {
+    "kind": "github",
+    "owner": "monochange",
+    "repo": "actions",
+    "host": null
+  }
+}
