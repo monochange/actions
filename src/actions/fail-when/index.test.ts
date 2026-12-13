@@ -125,13 +125,11 @@ describe('runFailWhen', () => {
       'should-fail': 'true',
     });
     mockGithub.context.payload = { issue: { number: 88, pull_request: {} } };
-    const { createComment, pullGet } = setOctokit({
-      pullGet: vi.fn().mockResolvedValue({ data: { number: 88 } }),
-    });
+    const { createComment, pullGet } = setOctokit();
 
     await expect(runFailWhen()).rejects.toThrow('reason');
 
-    expect(pullGet).toHaveBeenCalledWith({ owner: 'o', pull_number: 88, repo: 'r' });
+    expect(pullGet).not.toHaveBeenCalled();
     expect(createComment).toHaveBeenCalledWith({
       body: expect.stringContaining('comment body'),
       issue_number: 88,
@@ -149,13 +147,17 @@ describe('runFailWhen', () => {
       repository: 'o/r',
       'should-fail': 'true',
     });
-    const { pullGet } = setOctokit({
-      pullGet: vi.fn().mockResolvedValue({ data: { number: 42 } }),
-    });
+    const { createComment, pullGet } = setOctokit();
 
     await expect(runFailWhen()).rejects.toThrow('reason');
 
-    expect(pullGet).toHaveBeenCalledWith({ owner: 'o', pull_number: 42, repo: 'r' });
+    expect(pullGet).not.toHaveBeenCalled();
+    expect(createComment).toHaveBeenCalledWith({
+      body: expect.stringContaining('comment body'),
+      issue_number: 42,
+      owner: 'o',
+      repo: 'r',
+    });
   });
 
   it('warns without posting when no pull request can be resolved', async () => {

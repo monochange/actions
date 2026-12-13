@@ -3,7 +3,7 @@ import * as github from '../../shared/github';
 
 import { exec, execRequired } from '../../shared/exec';
 import { getBooleanInput, getOptionalInput, parseRepository } from '../../shared/inputs';
-import { parseMixedOutput } from '../../shared/json';
+import { isRecord, parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
 
 const COMMENT_MARKER = '<!-- monochange:change-classification -->';
@@ -162,10 +162,6 @@ async function checkedOutRef(
   );
 
   return undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isSeverity(value: unknown): value is Severity {

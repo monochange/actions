@@ -1,7 +1,7 @@
 import * as core from '@actions/core';
 import * as github from '../../shared/github';
 
-import { getBooleanInput, getOptionalInput } from '../../shared/inputs';
+import { getBooleanInput, getOptionalInput, parseRepository } from '../../shared/inputs';
 
 // ------------------------------------------------------------------------------
 // Constants
@@ -87,16 +87,6 @@ function parsePullRequestNumber(input: string | undefined): number | undefined {
   return value;
 }
 
-function parseRepository(input: string): { owner: string; repo: string } {
-  const parts = input.split('/').map((part) => part.trim());
-
-  if (parts.length !== 2 || !parts[0] || !parts[1]) {
-    throw new Error(`Input \`repository\` must be in owner/repo format, received \`${input}\`.`);
-  }
-
-  return { owner: parts[0], repo: parts[1] };
-}
-
 // ------------------------------------------------------------------------------
 // Pull-request comments
 // ------------------------------------------------------------------------------
@@ -104,14 +94,8 @@ function parseRepository(input: string): { owner: string; repo: string } {
 async function tryPostPullRequestComment(body: string): Promise<void> {
   const inputs = readCommentInputs();
   const { owner, repo } = parseRepository(inputs.repository);
-  const octokit = github.getOctokit(inputs.githubToken);
 
-  const pullRequest = await resolveContextPullRequest({
-    octokit,
-    owner,
-    pullRequestNumber: inputs.pullRequestNumber,
-    repo,
-  });
+  const pullRequest = resolveContextPullRequest(inputs.pullRequestNumber);
 
   if (!pullRequest) {
     core.warning(
@@ -120,6 +104,8 @@ async function tryPostPullRequestComment(body: string): Promise<void> {
 
     return;
   }
+
+  const octokit = github.getOctokit(inputs.githubToken);
 
   core.setOutput('pull-request-number', String(pullRequest.number));
 
@@ -136,23 +122,12 @@ async function tryPostPullRequestComment(body: string): Promise<void> {
   }
 }
 
-async function resolveContextPullRequest(options: {
-  octokit: ReturnType<typeof github.getOctokit>;
-  owner: string;
-  pullRequestNumber: number | undefined;
-  repo: string;
-}): Promise<{ number: number } | undefined> {
-  const { octokit, owner, pullRequestNumber, repo } = options;
-
+function resolveContextPullRequest(
+  pullRequestNumber: number | undefined,
+): { number: number } | undefined {
   // 1. Explicit input wins.
   if (pullRequestNumber) {
-    const { data } = await octokit.rest.pulls.get({
-      owner,
-      pull_number: pullRequestNumber,
-      repo,
-    });
-
-    return { number: data.number };
+    return { number: pullRequestNumber };
   }
 
   // 2. PR event payload.
@@ -166,15 +141,7 @@ async function resolveContextPullRequest(options: {
   const eventIssue = github.context.payload.issue as Issue | undefined;
 
   if (eventIssue?.pull_request) {
-    const commentPrNumber = eventIssue.number;
-
-    const { data } = await octokit.rest.pulls.get({
-      owner,
-      pull_number: commentPrNumber,
-      repo,
-    });
-
-    return { number: data.number };
+    return { number: eventIssue.number };
   }
 
   return undefined;

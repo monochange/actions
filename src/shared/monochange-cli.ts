@@ -2,8 +2,7 @@ import { dirname } from 'node:path';
 
 import * as core from '@actions/core';
 
-import { exec, execRequired } from './exec';
-import { parseMixedOutput } from './json';
+import { exec } from './exec';
 import { installMonochange } from './monochange-install';
 import { monochangeRelease } from './monochange-release';
 
@@ -88,25 +87,4 @@ async function getMonochangeVersion(command: string): Promise<string | undefined
   }
 
   return undefined;
-}
-
-export async function runMcCommand(options: {
-  command: string;
-  args: string[];
-  cwd?: string;
-}): Promise<string> {
-  const { command, args, cwd } = options;
-  core.info(`Running: ${command} ${args.join(' ')}`);
-
-  return execRequired(command, args, cwd ? { cwd } : undefined);
-}
-
-export async function runMcJsonCommand<T>(options: {
-  command: string;
-  args: string[];
-  cwd?: string;
-}): Promise<T | undefined> {
-  const stdout = await runMcCommand(options);
-
-  return parseMixedOutput(stdout) as T | undefined;
 }

@@ -23,22 +23,27 @@ export type { CiGitHubContext } from './github-context';
 export async function runCi(): Promise<void> {
   const inputs = readInputs();
   maskSecrets(inputs);
-  const context = readGitHubContext();
-  const { command } = await resolveMonochange(inputs.setupMonochange);
 
   switch (inputs.mode) {
     case 'check': {
+      const { command } = await resolveMonochange(inputs.setupMonochange);
       await runCheck(command, inputs);
 
       return;
     }
     case 'decide': {
+      const context = readGitHubContext();
+      const { command } = await resolveMonochange(inputs.setupMonochange);
       await runDecide(command, inputs, context);
 
       return;
     }
     case 'verify': {
-      await runVerify(command, inputs, context);
+      await runVerify(
+        inputs,
+        async () => resolveMonochange(inputs.setupMonochange),
+        readGitHubContext,
+      );
 
       return;
     }

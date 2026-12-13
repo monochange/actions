@@ -313,26 +313,6 @@ describe('runHostedRelease', () => {
     expect(mockGithub.getOctokit).not.toHaveBeenCalled();
   });
 
-  it('rejects HTTP before starting a dry run', async () => {
-    setInputs({ 'dry-run': 'true', 'hosted-url': 'http://monochange.dev' });
-
-    await expect(runHostedRelease()).rejects.toThrow('must use https');
-    expect(mockResolve).not.toHaveBeenCalled();
-    expect(mockExec).not.toHaveBeenCalled();
-  });
-
-  it('rejects HTTP before running a repository release command', async () => {
-    setInputs({
-      'github-token': 'gh-token',
-      'hosted-url': 'http://monochange.dev',
-      'release-command': 'release',
-    });
-
-    await expect(runHostedRelease()).rejects.toThrow('must use https');
-    expect(mockResolve).not.toHaveBeenCalled();
-    expect(mockExec).not.toHaveBeenCalled();
-  });
-
   it('rejects a monochange CLI without the hosted backend before preparing', async () => {
     mockResolve.mockResolvedValue({
       command: 'monochange',

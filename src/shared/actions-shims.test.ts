@@ -130,19 +130,15 @@ describe('zero-dependency actions shims', () => {
       coreShim.setOutput('safe', 'prefix ghadelimiter_11111111-1111-1111-1111-111111111111');
     }).toThrow('value should not contain the delimiter');
 
-    // Summary methods: addRaw default addEOL=false, stringify, emptyBuffer, overwrite, missing env
-    coreShim.summary.emptyBuffer().addRaw('hello');
-    expect(coreShim.summary.stringify()).toBe('hello');
-    coreShim.summary.emptyBuffer();
-    expect(coreShim.summary.stringify()).toBe('');
-
+    // Summary methods: addRaw default addEOL=false, overwrite, missing env
     delete process.env.GITHUB_STEP_SUMMARY;
     await expect(coreShim.summary.addRaw('x').write()).rejects.toThrow(
       'Unable to find environment variable for $GITHUB_STEP_SUMMARY',
     );
 
     process.env.GITHUB_STEP_SUMMARY = summaryFile;
-    await coreShim.summary.emptyBuffer().addRaw('replaced').write({ overwrite: true });
+    await coreShim.summary.write({ overwrite: true });
+    await coreShim.summary.addRaw('replaced').write({ overwrite: true });
     expect(readFileSync(summaryFile, 'utf8')).toBe('replaced');
 
     // Windows platform branches for EOL and PATH delimiter

@@ -6,7 +6,10 @@ import { runTagRelease } from './index';
 
 vi.mock('@actions/core');
 vi.mock('../../shared/exec', () => ({ execRequired: vi.fn() }));
-vi.mock('../../shared/json', () => ({ parseMixedOutput: vi.fn() }));
+vi.mock('../../shared/json', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  parseMixedOutput: vi.fn(),
+}));
 vi.mock('../../shared/monochange-cli', () => ({ resolveMonochange: vi.fn() }));
 
 import { execRequired } from '../../shared/exec';

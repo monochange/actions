@@ -155,16 +155,6 @@ class Summary {
     return this;
   }
 
-  emptyBuffer(): this {
-    this.buffer = '';
-
-    return this;
-  }
-
-  stringify(): string {
-    return this.buffer;
-  }
-
   async write(options?: { overwrite?: boolean }): Promise<this> {
     const filePath = process.env.GITHUB_STEP_SUMMARY;
 

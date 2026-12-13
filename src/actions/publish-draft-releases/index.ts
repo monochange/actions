@@ -5,7 +5,7 @@ import * as core from '@actions/core';
 
 import { exec, type ExecResult } from '../../shared/exec';
 import { getOptionalBooleanInput, getOptionalInput } from '../../shared/inputs';
-import { safeJsonParse } from '../../shared/json';
+import { isRecord, safeJsonParse } from '../../shared/json';
 import { sleep } from './delay';
 
 const DEFAULT_MAX_ATTEMPTS = 5;
@@ -77,10 +77,6 @@ function commandOutput(result: ExecResult): string {
   return result.stderr.trim() || result.stdout.trim();
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /**
  * Only transient failures are worth another attempt. `gh` reports the HTTP
  * status inside its error text, so a 404 or 422 fails at once with the response.
@@ -106,9 +102,11 @@ function isMissingRelease(message: string): boolean {
   return /HTTP\s+404|release not found/i.test(message);
 }
 
-function ghEnvironment(inputs: PublishDraftReleasesInputs): {
+type GhExecOptions = {
   env?: { [key: string]: string };
-} {
+};
+
+function ghEnvironment(inputs: PublishDraftReleasesInputs): GhExecOptions {
   if (inputs.githubToken === '') {
     return {};
   }
@@ -133,14 +131,18 @@ function repositoryArgs(repository: string): string[] {
  * `/releases/tags/{tag}` endpoint, which alone returns 404 for a draft. It
  * therefore finds drafts when the token can push to the repository.
  */
-async function viewRelease(tag: string, inputs: PublishDraftReleasesInputs): Promise<ReleaseView> {
+async function viewRelease(
+  tag: string,
+  inputs: PublishDraftReleasesInputs,
+  execOptions: GhExecOptions,
+): Promise<ReleaseView> {
   let result: ExecResult;
 
   try {
     result = await exec(
       'gh',
       ['release', 'view', tag, '--json', 'tagName,isDraft', ...repositoryArgs(inputs.repository)],
-      ghEnvironment(inputs),
+      execOptions,
     );
   } catch (error) {
     return { error: errorMessage(error) };
@@ -169,20 +171,20 @@ async function viewRelease(tag: string, inputs: PublishDraftReleasesInputs): Pro
 /** Publish one release, returning the `gh` error text when the edit fails. */
 async function makeReleasePublic(
   tag: string,
-  latest: boolean,
   inputs: PublishDraftReleasesInputs,
+  execOptions: GhExecOptions,
 ): Promise<string | undefined> {
   const args = [
     'release',
     'edit',
     tag,
     '--draft=false',
-    latest ? '--latest' : '--latest=false',
+    tag === inputs.releaseTag ? '--latest' : '--latest=false',
     ...repositoryArgs(inputs.repository),
   ];
 
   try {
-    const result = await exec('gh', args, ghEnvironment(inputs));
+    const result = await exec('gh', args, execOptions);
 
     if (result.exitCode === 0) {
       return undefined;
@@ -199,8 +201,12 @@ async function makeReleasePublic(
  * request that failed after GitHub applied it is reported as published rather
  * than edited twice.
  */
-async function attemptPublish(tag: string, inputs: PublishDraftReleasesInputs): Promise<Attempt> {
-  const view = await viewRelease(tag, inputs);
+async function attemptPublish(
+  tag: string,
+  inputs: PublishDraftReleasesInputs,
+  execOptions: GhExecOptions,
+): Promise<Attempt> {
+  const view = await viewRelease(tag, inputs, execOptions);
 
   if ('error' in view) {
     return {
@@ -215,7 +221,7 @@ async function attemptPublish(tag: string, inputs: PublishDraftReleasesInputs): 
     return { edited: false, message: '', retryable: false, state: view.state };
   }
 
-  const editError = await makeReleasePublic(tag, tag === inputs.releaseTag, inputs);
+  const editError = await makeReleasePublic(tag, inputs, execOptions);
 
   if (editError !== undefined) {
     return {
@@ -226,7 +232,7 @@ async function attemptPublish(tag: string, inputs: PublishDraftReleasesInputs): 
     };
   }
 
-  const confirmation = await viewRelease(tag, inputs);
+  const confirmation = await viewRelease(tag, inputs, execOptions);
 
   if ('error' in confirmation) {
     return {
@@ -256,12 +262,16 @@ function backoffMs(attempt: number): number {
   return BACKOFF_BASE_MS * 2 ** (attempt - 1);
 }
 
-async function publishTag(tag: string, inputs: PublishDraftReleasesInputs): Promise<TagResult> {
+async function publishTag(
+  tag: string,
+  inputs: PublishDraftReleasesInputs,
+  execOptions: GhExecOptions,
+): Promise<TagResult> {
   let edited = false;
   let lastMessage = '';
 
   for (let attempt = 1; attempt <= inputs.maxAttempts; attempt += 1) {
-    const result = await attemptPublish(tag, inputs);
+    const result = await attemptPublish(tag, inputs, execOptions);
     edited = edited || result.edited;
 
     if (result.state === 'public') {
@@ -353,7 +363,12 @@ function readRelatedTags(inputs: PublishDraftReleasesInputs): string[] {
   for (const recordPath of records) {
     try {
       const parsed: unknown = JSON.parse(readFileSync(recordPath, 'utf8'));
-      tags.push(...selectRelatedTagsFromRecord(parsed, inputs.releaseTag));
+      const related = selectRelatedTagsFromRecord(parsed, inputs.releaseTag);
+
+      if (related.length > 0) {
+        tags.push(...related);
+        break;
+      }
     } catch (error) {
       core.warning(
         `Could not read the monochange release record; publishing only the primary release: ${errorMessage(error)}`,
@@ -424,7 +439,8 @@ export async function runPublishDraftReleases(): Promise<void> {
   }
 
   const tags = collectTargetTags(inputs);
-  const results = await Promise.all(tags.map(async (tag) => publishTag(tag, inputs)));
+  const execOptions = ghEnvironment(inputs);
+  const results = await Promise.all(tags.map(async (tag) => publishTag(tag, inputs, execOptions)));
 
   for (const result of results) {
     reportResult(result, result.tag === inputs.releaseTag);

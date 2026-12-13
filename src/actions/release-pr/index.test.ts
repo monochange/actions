@@ -21,7 +21,8 @@ vi.mock('../../shared/exec', () => ({
   execRequired: vi.fn(),
 }));
 
-vi.mock('../../shared/json', () => ({
+vi.mock('../../shared/json', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   parseMixedOutput: vi.fn(),
 }));
 

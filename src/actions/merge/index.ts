@@ -658,18 +658,12 @@ async function createFastForwardWorkspace(options: {
     ]);
   }
 
-  const [baseSha, headSha] = await Promise.all([
-    getGitStdout({
-      args: ['rev-parse', 'refs/tmp/base'],
-      cwd: tempDir,
-      debug,
-    }),
-    getGitStdout({
-      args: ['rev-parse', 'refs/tmp/head'],
-      cwd: tempDir,
-      debug,
-    }),
-  ]);
+  const shas = await getGitStdout({
+    args: ['rev-parse', 'refs/tmp/base', 'refs/tmp/head'],
+    cwd: tempDir,
+    debug,
+  });
+  const [baseSha = '', headSha = ''] = shas.split(/\r?\n/);
 
   if (headSha !== expectedHeadSha) {
     throw new Error(
@@ -677,18 +671,12 @@ async function createFastForwardWorkspace(options: {
     );
   }
 
-  const [canFastForward, mergeBaseSha] = await Promise.all([
-    didGitSucceed({
-      args: ['merge-base', '--is-ancestor', baseSha, headSha],
-      cwd: tempDir,
-      debug,
-    }),
-    getGitStdoutIfAvailable({
-      args: ['merge-base', baseSha, headSha],
-      cwd: tempDir,
-      debug,
-    }),
-  ]);
+  const mergeBaseSha = await getGitStdoutIfAvailable({
+    args: ['merge-base', baseSha, headSha],
+    cwd: tempDir,
+    debug,
+  });
+  const canFastForward = mergeBaseSha === baseSha;
 
   return {
     authHeader,
@@ -926,12 +914,12 @@ async function ensureActorPermission(options: {
   }
 }
 
-async function runGit(options: {
+async function execGit(options: {
   args: string[];
   authHeader?: string;
   cwd: string;
   debug: boolean;
-}): Promise<void> {
+}): Promise<exec.ExecOutput> {
   const result = await exec.getExecOutput(
     'git',
     options.authHeader
@@ -956,6 +944,17 @@ async function runGit(options: {
     }
   }
 
+  return result;
+}
+
+async function runGit(options: {
+  args: string[];
+  authHeader?: string;
+  cwd: string;
+  debug: boolean;
+}): Promise<void> {
+  const result = await execGit(options);
+
   if (result.exitCode !== 0) {
     throw new Error(result.stderr.trim() || result.stdout.trim() || 'git failed');
   }
@@ -966,23 +965,7 @@ async function getGitStdout(options: {
   cwd: string;
   debug: boolean;
 }): Promise<string> {
-  const result = await exec.getExecOutput('git', options.args, {
-    cwd: options.cwd,
-    ignoreReturnCode: true,
-    silent: true,
-  });
-
-  if (options.debug) {
-    core.info(`git ${options.args.join(' ')}`);
-
-    if (result.stdout.trim()) {
-      core.info(result.stdout.trim());
-    }
-
-    if (result.stderr.trim()) {
-      core.info(result.stderr.trim());
-    }
-  }
+  const result = await execGit(options);
 
   if (result.exitCode !== 0) {
     throw new Error(result.stderr.trim() || result.stdout.trim() || 'git failed');
@@ -996,23 +979,7 @@ async function getGitStdoutIfAvailable(options: {
   cwd: string;
   debug: boolean;
 }): Promise<string | undefined> {
-  const result = await exec.getExecOutput('git', options.args, {
-    cwd: options.cwd,
-    ignoreReturnCode: true,
-    silent: true,
-  });
-
-  if (options.debug) {
-    core.info(`git ${options.args.join(' ')}`);
-
-    if (result.stdout.trim()) {
-      core.info(result.stdout.trim());
-    }
-
-    if (result.stderr.trim()) {
-      core.info(result.stderr.trim());
-    }
-  }
+  const result = await execGit(options);
 
   if (result.exitCode !== 0) {
     return undefined;
@@ -1026,23 +993,7 @@ async function didGitSucceed(options: {
   cwd: string;
   debug: boolean;
 }): Promise<boolean> {
-  const result = await exec.getExecOutput('git', options.args, {
-    cwd: options.cwd,
-    ignoreReturnCode: true,
-    silent: true,
-  });
-
-  if (options.debug) {
-    core.info(`git ${options.args.join(' ')}`);
-
-    if (result.stdout.trim()) {
-      core.info(result.stdout.trim());
-    }
-
-    if (result.stderr.trim()) {
-      core.info(result.stderr.trim());
-    }
-  }
+  const result = await execGit(options);
 
   return result.exitCode === 0;
 }

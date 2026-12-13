@@ -1,4 +1,5 @@
 import * as github from '../../shared/github';
+import { isRecord } from '../../shared/json';
 
 /**
  * The GitHub context values `monochange ci decide` and `monochange ci verify`
@@ -71,8 +72,4 @@ function stringField(record: Record<string, unknown> | undefined, key: string): 
   const value = record?.[key];
 
   return typeof value === 'string' && value !== '' ? value : undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

@@ -1,7 +1,8 @@
 import * as core from '@actions/core';
 import * as github from '../../shared/github';
 import { exec } from '../../shared/exec';
-import { parseMixedOutput } from '../../shared/json';
+import { getOptionalInput } from '../../shared/inputs';
+import { isRecord, parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
 
 const COMMENT_MARKER = '<!-- monochange:changeset-policy -->';
@@ -33,12 +34,6 @@ function readInputs(): ChangesetPolicyInputs {
     setupMonochange: core.getInput('setup-monochange').trim() || 'true',
     skipLabels: getOptionalInput('skip-labels'),
   };
-}
-
-function getOptionalInput(name: string): string | undefined {
-  const value = core.getInput(name).trim();
-
-  return value || undefined;
 }
 
 function firstNonEmpty(...values: string[]): string {
@@ -176,10 +171,6 @@ function changesetComment(parsed: unknown): string | undefined {
   const comment = parsed.comment;
 
   return typeof comment === 'string' && comment.trim() ? comment : undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function extractContentWithoutMarker(body: string | undefined | null): string {

@@ -43,9 +43,12 @@ if [ "$1" = '-c' ]; then shift 2; fi
 printf 'git %s\\n' "$*" >> "$MERGE_TEST_DIRECTORY/events"
 case "$1" in
   rev-parse)
-    if [ "$2" = 'refs/tmp/base' ]; then printf 'base-sha'
-    elif [ -f "$MERGE_TEST_DIRECTORY/rebased" ]; then printf 'rebased-sha'
-    else printf 'head-sha'; fi ;;
+    shift
+    for ref in "$@"; do
+      if [ "$ref" = 'refs/tmp/base' ]; then printf 'base-sha\n'
+      elif [ -f "$MERGE_TEST_DIRECTORY/rebased" ]; then printf 'rebased-sha\n'
+      else printf 'head-sha\n'; fi
+    done ;;
   merge-base)
     if [ "$2" = '--is-ancestor' ]; then
       test -f "$MERGE_TEST_DIRECTORY/rebased"; exit $?

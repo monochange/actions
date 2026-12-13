@@ -1,7 +1,7 @@
 import * as core from '@actions/core';
 
 import { execRequired } from '../../shared/exec';
-import { parseMixedOutput } from '../../shared/json';
+import { isRecord, parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
 
 function input(name: string, fallback = ''): string {
@@ -10,10 +10,6 @@ function input(name: string, fallback = ''): string {
 
 function bool(name: string): boolean {
   return ['true', '1', 'yes', 'on'].includes(input(name).toLowerCase());
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function outputValue(value: unknown): string {
