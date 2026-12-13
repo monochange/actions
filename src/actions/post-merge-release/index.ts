@@ -6,7 +6,7 @@ import * as core from '@actions/core';
 
 import { exec, execRequired } from '../../shared/exec';
 import * as github from '../../shared/github';
-import { parseMixedOutput } from '../../shared/json';
+import { isRecord, parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
 
 export interface PostMergeReleaseInputs {
@@ -39,10 +39,6 @@ function getBoolean(name: string): boolean {
   const value = core.getInput(name).trim().toLowerCase();
 
   return ['true', '1', 'yes', 'on'].includes(value);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function hasSyncedFromCommit(record: unknown): boolean {

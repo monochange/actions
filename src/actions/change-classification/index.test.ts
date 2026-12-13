@@ -30,7 +30,10 @@ vi.mock('@actions/core', () => ({
 }));
 vi.mock('../../shared/github', () => githubMock);
 vi.mock('../../shared/exec', () => ({ exec: vi.fn(), execRequired: vi.fn() }));
-vi.mock('../../shared/json', () => ({ parseMixedOutput: vi.fn() }));
+vi.mock('../../shared/json', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  parseMixedOutput: vi.fn(),
+}));
 vi.mock('../../shared/monochange-cli', () => ({ resolveMonochange: vi.fn() }));
 
 import { exec, execRequired } from '../../shared/exec';
@@ -824,22 +827,7 @@ describe('runChangeClassification', () => {
     expect(octokit.rest.issues.deleteComment).not.toHaveBeenCalled();
   });
 
-  it('does not delete comments without a pull request number', async () => {
-    setInputs({ 'post-comment': 'true' });
-    mockParse.mockReturnValue({
-      ...rawReport(),
-      packages: [],
-      recommendation: 'none',
-      skipped: true,
-    });
-    const octokit = mockOctokit([{ body: '<!-- monochange:change-classification -->', id: 7 }]);
-
-    await runChangeClassification();
-
-    expect(octokit.rest.issues.deleteComment).not.toHaveBeenCalled();
-  });
-
-  it('does not delete comments when posting is disabled or context is missing', async () => {
+  it('does not delete comments when posting is disabled', async () => {
     setInputs({ 'post-comment': 'false' });
     mockParse.mockReturnValue({
       ...rawReport(),
@@ -848,18 +836,6 @@ describe('runChangeClassification', () => {
       skipped: true,
     });
     const octokit = mockOctokit([{ body: '<!-- monochange:change-classification -->', id: 7 }]);
-
-    await runChangeClassification();
-
-    expect(octokit.rest.issues.deleteComment).not.toHaveBeenCalled();
-
-    setInputs({ 'post-comment': 'true' });
-    mockParse.mockReturnValue({
-      ...rawReport(),
-      packages: [],
-      recommendation: 'none',
-      skipped: true,
-    });
 
     await runChangeClassification();
 

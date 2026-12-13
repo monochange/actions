@@ -29,21 +29,4 @@ export default defineConfig({
       },
     },
   },
-  pack: {
-    define: { __MONOCHANGE_RELEASE__: JSON.stringify(readMonochangeRelease()) },
-    clean: true,
-    deps: {
-      alwaysBundle: ['@actions/core', '@actions/exec', '@actions/github'],
-      onlyBundle: false,
-    },
-    dts: false,
-    entry: {
-      index: 'src/main.ts',
-    },
-    format: ['esm'],
-    outDir: 'dist',
-    platform: 'node',
-    sourcemap: true,
-    target: 'node24',
-  },
 });

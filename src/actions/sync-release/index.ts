@@ -2,7 +2,7 @@ import * as core from '@actions/core';
 
 import { execRequired } from '../../shared/exec';
 import { getBooleanInput, getOptionalBooleanInput, getOptionalInput } from '../../shared/inputs';
-import { parseMixedOutput } from '../../shared/json';
+import { isRecord, parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
 
 const VALID_SYNC_MODES = new Set(['semantic_pr', 'bookkeeping_only', 'merge_pr', 'none']);
@@ -158,8 +158,4 @@ export async function runSyncRelease(): Promise<void> {
   core.setOutput('synced-tags', JSON.stringify(syncedTags));
   core.setOutput('json', JSON.stringify(parsedRecord ?? null));
   core.info(`sync-release completed with status: ${status}`);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

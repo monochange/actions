@@ -2,11 +2,12 @@ import * as core from '@actions/core';
 
 import { exec } from '../../shared/exec';
 import { safeJsonParse } from '../../shared/json';
+import type { ResolvedMonochange } from '../../shared/monochange-cli';
 import type { CiGitHubContext } from './github-context';
 import type { CiInputs } from './inputs';
 import { failureDetail, forwardStderr, isRecord, pushValue } from './support';
 
-export type VerifyConclusion = 'failure' | 'skipped' | 'success';
+export type VerifyConclusion = 'failure' | 'success';
 
 interface PendingVerification {
   conclusion: VerifyConclusion;
@@ -23,11 +24,20 @@ interface PendingVerification {
  * nothing about whether the gate was right.
  */
 export async function runVerify(
-  command: string,
   inputs: CiInputs,
-  context: CiGitHubContext,
+  resolveCli: () => Promise<ResolvedMonochange>,
+  loadContext: () => CiGitHubContext,
 ): Promise<void> {
   const pending = pendingVerifications(parseNeeds(inputs.needs), parseDecisions(inputs.decisions));
+
+  if (pending.length === 0) {
+    core.setOutput('result', 'success');
+
+    return;
+  }
+
+  const context = loadContext();
+  const { command } = await resolveCli();
 
   const outcomes = await Promise.all(
     pending.map(async (job) => ({
@@ -171,9 +181,6 @@ function mapConclusion(result: string): VerifyConclusion | undefined {
   switch (result.trim().toLowerCase()) {
     case 'failure': {
       return 'failure';
-    }
-    case 'skipped': {
-      return undefined;
     }
     case 'success': {
       return 'success';

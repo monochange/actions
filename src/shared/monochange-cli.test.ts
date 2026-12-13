@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as core from '@actions/core';
 
-import { exec, execRequired } from './exec';
-import { resolveMonochange, runMcCommand, runMcJsonCommand } from './monochange-cli';
+import { exec } from './exec';
+import { resolveMonochange } from './monochange-cli';
 import { installMonochange } from './monochange-install';
 import { monochangeRelease } from './monochange-release';
 
@@ -14,15 +14,12 @@ vi.mock('@actions/core', () => ({
 
 vi.mock('./exec', () => ({
   exec: vi.fn(),
-  execRequired: vi.fn(),
 }));
 
 vi.mock('./monochange-install', () => ({ installMonochange: vi.fn() }));
 
 const mockExec = vi.mocked(exec);
-const mockExecRequired = vi.mocked(execRequired);
 const mockCoreAddPath = vi.mocked(core.addPath);
-const mockCoreInfo = vi.mocked(core.info);
 const mockInstall = vi.mocked(installMonochange);
 
 describe('resolveMonochange', () => {
@@ -67,21 +64,6 @@ describe('resolveMonochange', () => {
       ignoreReturnCode: true,
       silent: true,
     });
-
-    await runMcCommand({ command: result.command, args: ['check'], cwd: '/consumer' });
-
-    expect(mockExecRequired).toHaveBeenCalledWith(result.command, ['check'], { cwd: '/consumer' });
-  });
-
-  it('never executes package managers during automatic setup', async () => {
-    mockExec.mockResolvedValue({ exitCode: 1, stderr: '', stdout: '' });
-    mockInstall.mockRejectedValue(new Error('installation failed'));
-    mockExecRequired.mockRejectedValue(new Error('installation failed'));
-
-    await expect(resolveMonochange('true')).rejects.toThrow();
-
-    expect(mockExec.mock.calls.map(([command]) => command)).not.toContain('npx');
-    expect(mockExecRequired.mock.calls.map(([command]) => command)).not.toContain('cargo');
   });
 
   it('rejects a downloaded binary reporting a different version', async () => {
@@ -92,11 +74,12 @@ describe('resolveMonochange', () => {
     await expect(resolveMonochange('true')).rejects.toThrow('did not report the expected version');
   });
 
-  it('fails closed when downloading the pinned artifact fails', async () => {
+  it('fails closed without executing package managers when downloading fails', async () => {
     mockExec.mockResolvedValue({ exitCode: 1, stderr: '', stdout: '' });
     mockInstall.mockRejectedValue(new Error('Integrity check failed'));
 
     await expect(resolveMonochange('true')).rejects.toThrow('Integrity check failed');
+    expect(mockExec.mock.calls.map(([command]) => command)).not.toContain('npx');
   });
 
   it('throws when monochange returns exitCode 0 but empty stdout', async () => {
@@ -159,34 +142,5 @@ describe('resolveMonochange', () => {
     await expect(resolveMonochange('/bad/path')).rejects.toThrow(
       'did not produce a valid monochange --version output',
     );
-  });
-});
-
-describe('runMcCommand', () => {
-  it('runs the command and logs it', async () => {
-    mockExecRequired.mockResolvedValue('output');
-
-    const result = await runMcCommand({ args: ['status'], command: 'monochange' });
-
-    expect(result).toBe('output');
-    expect(mockCoreInfo).toHaveBeenCalledWith('Running: monochange status');
-  });
-
-  it('passes cwd when provided', async () => {
-    mockExecRequired.mockResolvedValue('output');
-
-    await runMcCommand({ args: ['status'], command: 'monochange', cwd: '/tmp' });
-
-    expect(mockExecRequired).toHaveBeenCalledWith('monochange', ['status'], { cwd: '/tmp' });
-  });
-});
-
-describe('runMcJsonCommand', () => {
-  it('parses JSON output', async () => {
-    mockExecRequired.mockResolvedValue('{"a":1}');
-
-    const result = await runMcJsonCommand({ args: ['status'], command: 'monochange' });
-
-    expect(result).toEqual({ a: 1 });
   });
 });

@@ -6,7 +6,7 @@ import { isAbsolute, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { runMcCommand } from './monochange-cli';
+import { execRequired } from './exec';
 import { getMonochangeTarget, installMonochange } from './monochange-install';
 
 const release = vi.hoisted(() => {
@@ -94,11 +94,7 @@ describe('installMonochange', () => {
       fetchMock.mockResolvedValue(new Response(new Uint8Array(archive)));
       const binary = await installMonochange();
 
-      const output = await runMcCommand({
-        command: `"${binary}"`,
-        args: ['--version'],
-        cwd: sandbox,
-      });
+      const output = await execRequired(`"${binary}"`, ['--version'], { cwd: sandbox });
 
       expect(output).toBe('monochange 0.21.0');
       expect(fetchMock).toHaveBeenCalledOnce();

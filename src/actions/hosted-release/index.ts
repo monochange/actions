@@ -3,7 +3,7 @@ import * as github from '../../shared/github';
 
 import { execRequired } from '../../shared/exec';
 import { getBooleanInput, getOptionalInput } from '../../shared/inputs';
-import { parseMixedOutput } from '../../shared/json';
+import { isRecord, parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
 
 type Octokit = ReturnType<typeof github.getOctokit>;
@@ -126,10 +126,6 @@ export function explainHostedFailure(message: string): string {
   const hint = HOSTED_STATUS_HINTS[status];
 
   return hint ? `${message}\n\n${hint}` : message;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function requiredString(record: Record<string, unknown>, key: string): string {

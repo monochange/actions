@@ -16,8 +16,8 @@ export async function exec(
     silent?: boolean;
   },
 ): Promise<ExecResult> {
-  let stdout = '';
-  let stderr = '';
+  const stdoutChunks: Buffer[] = [];
+  const stderrChunks: Buffer[] = [];
 
   const exitCode = await actionsExec.exec(command, args, {
     ...(options?.cwd ? { cwd: options.cwd } : {}),
@@ -26,15 +26,19 @@ export async function exec(
     silent: options?.silent ?? true,
     listeners: {
       stdout(data) {
-        stdout += data.toString();
+        stdoutChunks.push(data);
       },
       stderr(data) {
-        stderr += data.toString();
+        stderrChunks.push(data);
       },
     },
   });
 
-  return { exitCode, stdout, stderr };
+  return {
+    exitCode,
+    stderr: Buffer.concat(stderrChunks).toString('utf8'),
+    stdout: Buffer.concat(stdoutChunks).toString('utf8'),
+  };
 }
 
 export async function execRequired(
