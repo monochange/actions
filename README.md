@@ -758,7 +758,7 @@ Propose the changeset bump for each package by comparing the pull request with b
     dependency-propagation: public
 ```
 
-Use the `recommendation` output for the overall `major`, `minor`, `patch`, or `none` proposal. Inspect `review-required`, package completeness, confidence, and finding comparisons before writing a changeset. See the full [`change-classification` documentation](change-classification/README.md).
+Use `recommendation` for the overall proposed bump. Inspect `review-required` and the package evidence before writing a changeset. With a CLI that reports breaking changeset reconciliation, `breaking-changes` lists the package results and `explanation-required` flags missing or understated breaking changesets. Classification still succeeds and shows the evidence and required follow-up in the report. See the [`change-classification` documentation](change-classification/README.md).
 
 ---
 

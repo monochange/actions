@@ -2,11 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as core from '@actions/core';
 
-import {
-  readChangeClassificationReport,
-  renderChangeClassificationMarkdown,
-  runChangeClassification,
-} from './index';
+import { runChangeClassification } from './index';
+import { renderChangeClassificationMarkdown } from './markdown';
+import { readChangeClassificationReport } from './report';
 
 const githubMock = vi.hoisted(() => ({
   context: {
@@ -57,7 +55,7 @@ function rawReport(options?: {
     default_branch: 'origin/main',
     packages: [
       {
-        action: 'update',
+        action: 'keep',
         decision: {
           compatibility_impact: findings ? 'breaking' : 'compatible',
           completeness: options?.review_required ? 'partial' : 'complete',
@@ -120,7 +118,7 @@ describe('change-classification report', () => {
       ...(item.findings as Record<string, unknown>[]),
       {
         bump: 'minor',
-        comparisons: [],
+        comparisons: ['pull_request'],
         confidence: 'medium',
         id: 'added',
         rule_id: 'test/added',
@@ -154,10 +152,10 @@ describe('change-classification report', () => {
     expect(report.warnings).toEqual(['check generated bindings']);
     expect(markdown).toContain(String.raw`core\|runtime package`);
     expect(markdown).toContain(
-      '| `core\\|runtime package` | 🔴 1 breaking, 🟢 1 minor, ⚪ 2 patch |',
+      '| `core\\|runtime package` | 🔴 1 breaking, 🟢 1 minor, ⚪ 1 patch |',
     );
     expect(markdown).toContain(
-      '<summary><code>core|runtime package</code> — 🔴 1 breaking, 🟢 1 minor, ⚪ 2 patch</summary>',
+      '<summary><code>core|runtime package</code> — 🔴 1 breaking, 🟢 1 minor, ⚪ 1 patch</summary>',
     );
     expect(markdown).toContain('🔴 **breaking / major**');
     expect(markdown).toContain('🟢 **additive / minor**');
@@ -202,7 +200,7 @@ describe('change-classification report', () => {
     item.findings = [
       {
         bump: 'major',
-        comparisons: [],
+        comparisons: ['pull_request'],
         confidence: 'high',
         id: 'major-compatible',
         rule_id: 'test/major-compatible',
@@ -211,7 +209,7 @@ describe('change-classification report', () => {
       },
       {
         bump: 'none',
-        comparisons: [],
+        comparisons: ['pull_request'],
         confidence: 'low',
         id: 'information-only',
         rule_id: 'test/information-only',
@@ -232,7 +230,7 @@ describe('change-classification report', () => {
     item.findings = [
       {
         bump: 'none',
-        comparisons: [],
+        comparisons: ['pull_request'],
         confidence: 'low',
         id: 'information-only',
         rule_id: 'test/information-only',
@@ -252,7 +250,23 @@ describe('change-classification report', () => {
   it('separates a break against main from the release verdict', () => {
     const raw = rawReport();
     const packages = raw.packages as Record<string, unknown>[];
-    (packages[0]!.decision as Record<string, unknown>).release_impact = 'additive';
+    Object.assign(packages[0]!.decision as Record<string, unknown>, {
+      proposed_changeset_bump: 'minor',
+      pull_request_changes: true,
+      release_floor: 'minor',
+      release_impact: 'additive',
+    });
+    const coreFindings = packages[0]!.findings as Record<string, unknown>[];
+    coreFindings[0]!.comparisons = ['pull_request', 'source_delta'];
+    coreFindings.push({
+      bump: 'minor',
+      comparisons: ['pull_request', 'release'],
+      confidence: 'high',
+      id: 'core-additive',
+      impact: 'additive',
+      rule_id: 'cargo/public-api/added',
+      summary: 'added a supported replacement API',
+    });
     packages.push({
       action: 'update',
       decision: {
@@ -285,12 +299,18 @@ describe('change-classification report', () => {
 
     const markdown = renderChangeClassificationMarkdown(readChangeClassificationReport(raw));
 
-    expect(markdown).toContain('| `core` | 🔴 1 breaking | breaking → additive (release) |');
+    expect(markdown).toContain(
+      '| `core` | 🟢 1 minor | breaking → additive (release) | **minor** |',
+    );
     expect(markdown).toContain('| `released-break` | — | breaking | **major** |');
     expect(markdown).toContain('| `no-release-impact` | — | additive | **minor** |');
     expect(markdown).toContain(
       '> ℹ️ 1 package(s) break only against `origin/main`: their latest release never shipped the changed API, so the proposed bump stays at the release-relative verdict (`core`).',
     );
+    expect(markdown).toContain(
+      '**Findings above the proposed bump (release comparison or policy ceiling)**',
+    );
+    expect(markdown).toContain('removed public function `core::old`');
   });
 
   it('names the classified commits and lists inherited findings apart from the pull request', () => {
@@ -315,7 +335,9 @@ describe('change-classification report', () => {
         compatibility_impact: 'compatible',
         completeness: 'complete',
         confidence: 'high',
+        pull_request_changes: false,
         release_floor: 'major',
+        release_impact: 'breaking',
         review_required: false,
       },
       findings: [
@@ -330,7 +352,7 @@ describe('change-classification report', () => {
         },
       ],
       package_id: 'untouched',
-      recommendation: 'none',
+      recommendation: 'major',
       summary: 'no package change requires a changeset',
     });
 
@@ -343,30 +365,32 @@ describe('change-classification report', () => {
       'Head commit `fedcba987654` was compared with base branch `origin/feature/parent` at `0123456789ab`.',
     );
     expect(markdown).toContain('| `core` | 🔴 1 breaking | breaking |');
-    expect(markdown).toContain('| `untouched` | — | compatible | **none** | major |');
+    expect(markdown).toContain(
+      '| `untouched` | — | compatible → breaking (release) | **none** | major |',
+    );
     expect(markdown).toContain('<summary><code>core</code> — 🔴 1 breaking</summary>');
     expect(markdown).toContain(
       '<summary><code>untouched</code> — no findings in this pull request</summary>',
     );
     const inheritedHeading =
-      '**Unreleased changes already on `origin/feature/parent` (not part of this pull request):**';
+      '**Unreleased changes already on `origin/feature/parent` (part of the release floor):**';
     expect(markdown.split(inheritedHeading)).toHaveLength(3);
     expect(markdown.indexOf('core::old')).toBeLessThan(markdown.indexOf(inheritedHeading));
     expect(markdown.indexOf(inheritedHeading)).toBeLessThan(markdown.indexOf('inherited-break'));
   });
 
-  it('treats camelCase pull request comparisons as pull request evidence', () => {
+  it('keeps source, working-tree and unqualified findings as diagnostics while counting net evidence once', () => {
     const raw = rawReport();
     const item = (raw.packages as Record<string, unknown>[])[0]!;
     item.findings = [
       {
-        bump: 'minor',
-        comparisons: ['sourceDelta'],
+        bump: 'major',
+        comparisons: ['sourceDelta', 'release_to_default'],
         confidence: 'high',
         id: 'branch',
-        impact: 'additive',
+        impact: 'breaking',
         rule_id: 'test/branch',
-        summary: 'added on the branch',
+        summary: 'removed on the branch and restored in the candidate',
       },
       {
         bump: 'patch',
@@ -377,12 +401,36 @@ describe('change-classification report', () => {
         rule_id: 'test/local',
         summary: 'local edit',
       },
+      {
+        bump: 'minor',
+        comparisons: ['pullRequest', 'sourceDelta', 'workingTree'],
+        confidence: 'high',
+        id: 'replacement',
+        impact: 'additive',
+        rule_id: 'test/additive',
+        summary: 'added by the candidate',
+      },
+      {
+        bump: 'major',
+        comparisons: [],
+        confidence: 'high',
+        id: 'unqualified',
+        impact: 'breaking',
+        rule_id: 'test/unknown-comparison',
+        summary: 'legacy finding with unknown comparison',
+      },
     ];
 
     const markdown = renderChangeClassificationMarkdown(readChangeClassificationReport(raw));
 
-    expect(markdown).toContain('<summary><code>core</code> — 🟢 1 minor, ⚪ 1 patch</summary>');
-    expect(markdown).not.toContain('not part of this pull request');
+    expect(markdown).toContain('<summary><code>core</code> — 🟢 1 minor</summary>');
+    const [net, diagnostics] = markdown.split(
+      '**Diagnostic evidence outside the net pull request comparison**',
+    );
+    expect(net).toContain('added by the candidate');
+    expect(diagnostics).toContain('removed on the branch and restored in the candidate');
+    expect(diagnostics).toContain('local edit');
+    expect(diagnostics).toContain('legacy finding with unknown comparison');
     expect(markdown).toContain(
       'Candidate `merge-tree:abc123` was compared with base branch `origin/main`.',
     );
@@ -397,6 +445,83 @@ describe('change-classification report', () => {
     expect(markdown).toContain('Every reported package has complete analysis');
     expect(markdown).toContain('No modeled compatibility findings were reported.');
     expect(markdown).not.toContain('Analysis warnings');
+  });
+
+  it.each(['create', 'update'])(
+    'advises a legacy major changeset %s when net evidence supports it',
+    (action) => {
+      const raw = rawReport();
+      const item = (raw.packages as Record<string, unknown>[])[0]!;
+      item.action = action;
+      const markdown = renderChangeClassificationMarkdown(readChangeClassificationReport(raw));
+
+      expect(markdown).toContain(
+        'This monochange CLI report does not verify breaking changeset alignment.',
+      );
+      expect(markdown).toContain('### Advisory for `core`');
+      expect(markdown).toContain(`recommends \`${action}\` for its changeset`);
+      expect(markdown).toContain(
+        'dedicated breaking changeset with consumer migration instructions',
+      );
+      expect(markdown).not.toContain('Explanation required');
+    },
+  );
+
+  it('treats an explicit empty reconciliation as authoritative', () => {
+    const raw = rawReport();
+    const item = (raw.packages as Record<string, unknown>[])[0]!;
+    item.action = 'create';
+    raw.breaking_changes = [];
+
+    const report = readChangeClassificationReport(raw);
+    const markdown = renderChangeClassificationMarkdown(report);
+
+    expect(report.breaking_changes).toEqual([]);
+    expect(markdown).toContain('The CLI reported no breaking changes to reconcile.');
+    expect(markdown).not.toContain('Advisory for');
+  });
+
+  it('puts an explanation request ahead of a matched package and resolves findings within each package', () => {
+    const raw = rawReport();
+    const packages = raw.packages as Record<string, unknown>[];
+    const first = packages[0]!;
+    const finding = (first.findings as Record<string, unknown>[])[0]!;
+    packages.push({
+      ...first,
+      package_id: 'runtime',
+      findings: [{ ...finding, rule_id: 'cargo/runtime-exports/removed' }],
+    });
+    raw.breaking_changes = [
+      { package_id: 'core', status: 'matched', declared_bump: 'major', finding_ids: [finding.id] },
+      { package_id: 'runtime', status: 'missing', declared_bump: null, finding_ids: [finding.id] },
+    ];
+
+    const markdown = renderChangeClassificationMarkdown(readChangeClassificationReport(raw));
+    const [explanation, matched] = markdown.split('### Breaking changeset matched for `core`');
+
+    expect(explanation).toContain(
+      'Explanation required — missing breaking changeset for `runtime`',
+    );
+    expect(explanation).toContain('rule `cargo/runtime-exports/removed`');
+    expect(matched?.split('## Package decisions')[0]).toContain(
+      'rule `cargo/public-api/public_api/removed/function/core::old`',
+    );
+  });
+
+  it.each(
+    [
+      null,
+      {},
+      [null],
+      [{ status: 'missing', declared_bump: null, finding_ids: [] }],
+      [{ package_id: 'core', status: 'unknown', declared_bump: null, finding_ids: [] }],
+      [{ package_id: 'core', status: 'missing', finding_ids: [] }],
+      [{ package_id: 'core', status: 'understated', declared_bump: 2, finding_ids: [] }],
+      [{ package_id: 'core', status: 'review', declared_bump: 'minor', finding_ids: null }],
+      [{ package_id: 'core', status: 'matched', declared_bump: 'major', finding_ids: ['one', 2] }],
+    ].map((breaking_changes) => ({ breaking_changes })),
+  )('validates breaking changeset reconciliation %#', ({ breaking_changes }) => {
+    expect(() => readChangeClassificationReport({ ...rawReport(), breaking_changes })).toThrow();
   });
 
   it('truncates oversized reports before the GitHub comment limit', () => {
@@ -551,6 +676,8 @@ describe('runChangeClassification', () => {
       { cwd: '.' },
     );
     expect(mockCore.setOutput).toHaveBeenCalledWith('recommendation', 'major');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('breaking-changes', '[]');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('explanation-required', 'false');
     expect(mockCore.setOutput).toHaveBeenCalledWith('review-required', 'false');
     expect(mockCore.setOutput).toHaveBeenCalledWith(
       'summary',
@@ -640,19 +767,22 @@ describe('runChangeClassification', () => {
   it('reports release-relative breaking and main-only breaks in outputs', async () => {
     const raw = rawReport();
     const item = (raw.packages as Record<string, unknown>[])[0]!;
-    (item.decision as Record<string, unknown>).release_impact = 'additive';
-    mockParse.mockReturnValue(raw as never);
+    const decision = item.decision as Record<string, unknown>;
+    decision.release_impact = 'additive';
+    decision.proposed_changeset_bump = 'minor';
+    mockParse.mockReturnValue(raw);
 
     await runChangeClassification();
 
     expect(mockCore.setOutput).toHaveBeenCalledWith('release-breaking', 'false');
     expect(mockCore.setOutput).toHaveBeenCalledWith(
       'summary',
-      'monochange proposes a major changeset across 1 package(s); 1 package(s) break only against origin/main.',
+      'monochange proposes a minor changeset across 1 package(s); 1 package(s) break only against origin/main.',
     );
 
     mockCore.setOutput.mockClear();
-    (item.decision as Record<string, unknown>).release_impact = 'breaking';
+    decision.release_impact = 'breaking';
+    decision.proposed_changeset_bump = 'major';
 
     await runChangeClassification();
 
@@ -662,6 +792,85 @@ describe('runChangeClassification', () => {
       'monochange proposes a major changeset across 1 package(s); breaking against the latest release.',
     );
   });
+
+  it('keeps an inherited break out of the proposal and release-breaking flag', async () => {
+    const raw = rawReport();
+    const item = (raw.packages as Record<string, unknown>[])[0]!;
+    const finding = (item.findings as Record<string, unknown>[])[0]!;
+    finding.comparisons = ['release', 'release_to_default'];
+    Object.assign(item.decision as Record<string, unknown>, {
+      pull_request_changes: false,
+      proposed_changeset_bump: 'none',
+      compatibility_impact: 'compatible',
+      release_impact: 'breaking',
+    });
+    mockParse.mockReturnValue(raw);
+
+    await runChangeClassification();
+
+    expect(mockCore.setOutput).toHaveBeenCalledWith('recommendation', 'none');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('release-breaking', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('summary', 'monochange proposes no changeset.');
+  });
+
+  it.each([
+    { status: 'missing', declared_bump: null, explanation: true, review: true },
+    { status: 'understated', declared_bump: 'minor', explanation: true, review: true },
+    { status: 'review', declared_bump: 'patch', explanation: false, review: true },
+    { status: 'matched', declared_bump: 'major', explanation: false, review: false },
+  ])(
+    'posts $status reconciliation and completes successfully',
+    async ({ status, declared_bump, explanation, review }) => {
+      const raw = rawReport();
+      raw.schema_version = '0.5';
+      raw.head_commit = 'fedcba9876543210fedcba9876543210fedcba98';
+      const findingId = 'cargo/public-api/removed/function/core::old';
+      const entry = {
+        package_id: 'core',
+        status,
+        declared_bump,
+        finding_ids: [findingId, 'unavailable-finding'],
+      };
+      raw.breaking_changes = [entry];
+      mockParse.mockReturnValue(raw);
+      setInputs({ 'github-token': 'token', 'post-comment': 'true', 'pull-request': '42' });
+      const octokit = mockOctokit();
+
+      await runChangeClassification();
+
+      expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+      expect(mockCore.setOutput).toHaveBeenCalledWith('json', JSON.stringify(raw));
+      expect(mockCore.setOutput).toHaveBeenCalledWith('breaking-changes', JSON.stringify([entry]));
+      expect(mockCore.setOutput).toHaveBeenCalledWith('explanation-required', String(explanation));
+      expect(mockCore.setOutput).toHaveBeenCalledWith('review-required', String(review));
+      const markdown = String(summaryMock.addRaw.mock.calls[0]?.[0]);
+      expect(octokit.rest.issues.createComment).toHaveBeenCalledWith(
+        expect.objectContaining({ body: expect.stringContaining(markdown), issue_number: 42 }),
+      );
+      const reconciliation = markdown.split('## Evidence')[0];
+      expect(reconciliation).toContain(
+        `Declared bump: ${declared_bump ? `\`${declared_bump}\`` : 'none declared'}.`,
+      );
+      expect(reconciliation).toContain(
+        `rule \`cargo/public-api/public_api/removed/function/core::old\`, finding \`${findingId}\``,
+      );
+      expect(reconciliation).toContain('Finding `unavailable-finding` (details unavailable)');
+      if (explanation) {
+        expect(reconciliation).toContain(
+          `Explanation required — ${status} breaking changeset for \`core\``,
+        );
+        expect(reconciliation).toContain(
+          'dedicated breaking changeset with consumer migration instructions',
+        );
+        expect(reconciliation).toContain(
+          'specific evidence and obtain review from an authorized maintainer for this PR head',
+        );
+        expect(reconciliation).toContain('Record any analyzer false positive with a reproduction.');
+      } else {
+        expect(reconciliation).not.toContain('Explanation required');
+      }
+    },
+  );
 
   it('reads no labels when the event has no pull request or an empty label list', async () => {
     await runChangeClassification();
@@ -730,6 +939,8 @@ describe('runChangeClassification', () => {
     await runChangeClassification();
 
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'skipped');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('breaking-changes', '[]');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('explanation-required', 'false');
     expect(mockCore.setOutput).toHaveBeenCalledWith('review-required', 'false');
     expect(mockCore.setOutput).toHaveBeenCalledWith(
       'summary',

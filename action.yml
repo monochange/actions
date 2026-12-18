@@ -304,6 +304,10 @@ outputs:
     description: 'Rendered Markdown from change-classification.'
   recommendation:
     description: 'Overall proposed change-classification bump.'
+  breaking-changes:
+    description: 'JSON array of breaking changeset reconciliation entries from change-classification.'
+  explanation-required:
+    description: 'Whether change-classification reported a missing or understated breaking changeset.'
   review-required:
     description: 'Whether change-classification contains evidence that requires review.'
   has-release-record:

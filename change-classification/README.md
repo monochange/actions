@@ -2,11 +2,17 @@
 
 Run `monochange change classify` once and publish the same evidence as action outputs, a job summary, and one updatable pull request comment.
 
-The report keeps the proposed bump for the current pull request separate from the release floor accumulated since the latest package release. Each package decision reports the default-branch impact next to the release-relative impact (`release_impact`), so a pull request that only changes an API the latest release never shipped reads as breaking against `main` while its proposed bump follows the release verdict. The comment marks those packages with a `main → release (release)` impact cell and an informational callout, and the `release-breaking` output is `true` only when a package is breaking against its latest release. It shows the finding, source location, analyzer confidence, completeness, comparison membership, and pending changeset action behind every package recommendation.
+The action compares the pull request head with the branch it targets (`origin/<base branch>`). The report names the classified head and base commits so reviewers can check that it reflects the latest push or retargeting.
 
-The comment is specific to the pull request it is attached to. The action compares the pull request with the branch it targets (`origin/<base branch>`) and classifies the pull request head commit, so a stacked pull request does not inherit the changes of the branch below it. The comment opens with the classified head commit and base commit, so a reader can tell whether it matches the latest push. Findings that monochange saw only between the latest release and the base branch are listed under "Unreleased changes already on `<base>` (not part of this pull request)" and are not counted in the package table; they only explain the release floor.
+The package table uses `decision.proposed_changeset_bump` when available and falls back to the legacy package recommendation. The findings column counts breaking, minor, and patch evidence from the net pull request comparison up to that package's proposed bump. The Impact column keeps the default-branch and release-relative verdicts visible. For example, removing an API that the latest release never shipped can yield a major finding against the base branch and a minor proposal for the package. The major finding appears under findings above the proposed bump. Release-only evidence explains the accumulated release floor, and source-delta, working-tree, and unqualified findings appear as diagnostics when they have no net pull request comparison. Expand a package to see the findings, rule IDs, source locations, confidence, and comparison membership.
 
-The job summary and pull request comment open with a package table that counts breaking, minor, and patch findings per package. Counts reuse the finding markers (🔴 breaking, 🟢 minor, ⚪ patch) and only list severities the package actually has, so a package without breaking findings never shows a zero count. The individual findings and any analysis warnings stay available in collapsed `<details>` sections, so the comment stays short until a reviewer expands the package that needs attention.
+### Breaking changeset reconciliation
+
+When the CLI report includes `breaking_changes`, the action surfaces each package's declared bump, status, and cited finding and rule IDs. A `missing` or `understated` declaration calls for an explanation and review. Add or update a dedicated breaking changeset with consumer migration instructions. If an exception applies, cite the specific evidence and obtain review from an authorized maintainer for the classified pull request head. Record any analyzer false positive with steps to reproduce it. A `review` status flags the package for review, and a `matched` status records the CLI's reconciliation result.
+
+Classification still returns `success` for these results. Authorization and enforcement belong to the repository's review and policy workflows.
+
+Legacy CLI reports omit `breaking_changes`. The report says that alignment is unverified and offers advisory guidance when net breaking evidence supports the package decision to create or update a major changeset. Check for the field in the raw `json` output to distinguish an unavailable reconciliation from an explicit empty array.
 
 ```yaml
 name: change classification
@@ -63,14 +69,16 @@ Comments are advisory. Creating or updating the pull request comment needs the `
 
 ## Outputs
 
-| Output             | Description                                                                   |
-| ------------------ | ----------------------------------------------------------------------------- |
-| `result`           | `success` after classification                                                |
-| `json`             | Versioned JSON contract from monochange                                       |
-| `markdown`         | Rendered report used for the summary and comment                              |
-| `recommendation`   | Overall `major`, `minor`, `patch`, or `none` proposal                         |
-| `release-breaking` | `true` when a package is breaking against its latest release, not only `main` |
-| `review-required`  | `true` when at least one package needs human or agent review                  |
-| `summary`          | One-line result                                                               |
+| Output                 | Description                                                                                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `result`               | `success` after classification, or `skipped` when excluded by label                                                                                          |
+| `json`                 | Versioned JSON contract from monochange                                                                                                                      |
+| `markdown`             | Rendered report used for the summary and comment                                                                                                             |
+| `recommendation`       | Overall `major`, `minor`, `patch`, or `none` proposal                                                                                                        |
+| `release-breaking`     | `true` when a net PR break proposes a major bump and the package breaks against its latest release                                                           |
+| `breaking-changes`     | JSON array of CLI entries with `package_id`, `status`, `declared_bump` (string or null), and `finding_ids`. Defaults to `[]` for legacy and skipped reports. |
+| `explanation-required` | `true` for a CLI-reported `missing` or `understated` declaration. Defaults to `false` for legacy and skipped reports.                                        |
+| `review-required`      | `true` when the package analysis, CLI reconciliation, or legacy advisory guidance calls for review                                                           |
+| `summary`              | One-line result                                                                                                                                              |
 
-The action accepts every change-classification report with `schemaVersion` 1 or newer, so newer monochange CLI releases can add findings and coverage detail without breaking the action. The evidence fields the action reads (packages, decisions, findings) are stable across those schema versions.
+The action accepts the versioned change-classification JSON contract (with a `schema_version` such as `0.4`). The raw `json` output preserves all CLI fields.
