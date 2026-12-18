@@ -58,7 +58,7 @@ inputs:
     required: false
 outputs:
   result:
-    description: 'success when classification completed.'
+    description: 'success when classification completed, or skipped when excluded by label.'
   json:
     description: 'Versioned monochange change-classification JSON.'
   markdown:
@@ -66,9 +66,13 @@ outputs:
   recommendation:
     description: 'Overall proposed changeset bump: major, minor, patch, or none.'
   release-breaking:
-    description: 'true when any package is breaking against its latest release, not only against the default branch.'
+    description: 'true when a net PR break proposes a major bump and breaks compatibility with the latest release.'
+  breaking-changes:
+    description: 'JSON array of CLI breaking changeset reconciliation entries. Empty for legacy and skipped reports.'
+  explanation-required:
+    description: 'true when the CLI reported a missing or understated breaking changeset.'
   review-required:
-    description: 'Whether any package has partial, unsupported, or otherwise reviewable evidence.'
+    description: 'Whether analysis or breaking changeset reconciliation calls for review.'
   summary:
     description: 'One-line classification summary.'
 runs:
