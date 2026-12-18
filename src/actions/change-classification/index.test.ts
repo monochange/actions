@@ -508,6 +508,23 @@ describe('change-classification report', () => {
     );
   });
 
+  it('renders reconciliation review when the CLI has no finding IDs to cite', () => {
+    const raw = {
+      ...rawReport({ findings: false }),
+      breaking_changes: [
+        { package_id: 'core', status: 'review', declared_bump: null, finding_ids: [] },
+      ],
+    };
+    const markdown = renderChangeClassificationMarkdown(readChangeClassificationReport(raw));
+
+    expect(markdown).toContain('Breaking changeset needs review for `core`');
+    expect(markdown).toContain('The CLI supplied no finding IDs.');
+    expect(markdown).toContain(
+      'Review the package evidence and the declared changeset for this PR head.',
+    );
+    expect(markdown).not.toContain('details unavailable');
+  });
+
   it.each(
     [
       null,

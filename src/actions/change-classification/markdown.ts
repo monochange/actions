@@ -169,12 +169,13 @@ function reconciliationLines(
       const finding = findings.get(id);
       lines.push(finding ? findingLine(finding) : `- Finding \`${id}\` (details unavailable)`);
     }
-    if (change.finding_ids.length > 0) lines.push('');
+    if (change.finding_ids.length === 0) lines.push('The CLI supplied no finding IDs.');
+    lines.push('');
 
     if (needsBreakingExplanation(change)) {
       lines.push(BREAKING_GUIDANCE, '');
     } else if (change.status === 'review') {
-      lines.push('Review the cited evidence and the declared changeset for this PR head.', '');
+      lines.push('Review the package evidence and the declared changeset for this PR head.', '');
     }
   }
 
