@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 This changelog is managed by [monochange](https://github.com/monochange/monochange).
 
+## [0.12.8](https://github.com/monochange/actions/releases/tag/v0.12.8) (2026-12-18)
+
+### 🐛 Fixed
+
+- **Report net pull request severity and surface missing or understated breaking changesets for review.**
+  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #175](https://github.com/monochange/actions/pull/175)
+
 ## [0.12.7](https://github.com/monochange/actions/releases/tag/v0.12.7) (2026-12-13)
 
 ### 🐛 Fixed
