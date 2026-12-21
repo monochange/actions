@@ -1,5 +1,5 @@
 name: post-merge-release
-description: 'After a release PR merges, tag the release and publish packages.'
+description: 'After a release PR merges, tag the release, publish the provider release, and optionally publish packages.'
 author: monochange
 inputs:
   name:
@@ -15,7 +15,7 @@ inputs:
     required: false
     default: 'HEAD'
   target-branch:
-    description: 'Target branch the release PR merged into.'
+    description: 'Deprecated and ignored. monochange release-record and tag-release do not accept a target branch. Setting this input emits a warning.'
     required: false
   base-branch:
     description: 'Optional default branch override for sync-release and open-next-cut. Defaults to the repository default branch.'
@@ -25,6 +25,33 @@ inputs:
     description: 'GitHub token passed to monochange as GITHUB_TOKEN.'
     required: false
     default: ${{ github.token }}
+  publish-packages:
+    description: 'Run monochange step publish-packages after the provider release is published. Off by default.'
+    required: false
+    default: 'false'
+  package:
+    description: 'Package id forwarded to publish-packages as --package when publish-packages is enabled.'
+    required: false
+  group:
+    description: 'Version-group id forwarded to publish-packages as --group when publish-packages is enabled.'
+    required: false
+  ecosystem:
+    description: 'Package ecosystem forwarded to publish-packages as --ecosystem when publish-packages is enabled.'
+    required: false
+  resume:
+    description: 'Previous publish result forwarded to publish-packages as --resume when publish-packages is enabled.'
+    required: false
+  all:
+    description: 'Forward --all to publish-packages when publish-packages is enabled.'
+    required: false
+    default: 'false'
+  stream-output:
+    description: 'Forward --stream-output to publish-packages when publish-packages is enabled.'
+    required: false
+    default: 'false'
+  output:
+    description: 'Publish result output path forwarded to publish-packages as --output when publish-packages is enabled.'
+    required: false
   sync-release:
     description: 'Run open-sync-request from the default branch after publishing succeeds.'
     required: false
@@ -46,8 +73,12 @@ outputs:
     description: 'success, skipped, dry-run, or failed.'
   tagged:
     description: 'Whether tags were created.'
+  release-published:
+    description: 'Whether the provider release was published.'
+  packages-published:
+    description: 'Whether packages were published. False unless publish-packages is enabled and succeeds.'
   published:
-    description: 'Whether packages were published.'
+    description: 'Deprecated alias of release-published. Use release-published instead.'
   json:
     description: 'Release record JSON.'
 runs:

@@ -145,20 +145,26 @@ inputs:
     required: false
     default: 'true'
   output:
-    description: 'Output artifact path for publish-readiness or publish-packages.'
+    description: 'Output artifact path for publish-readiness, publish-packages, or publish-packages from post-merge-release.'
     required: false
   resume:
-    description: 'Previous publish result path to resume package publishing.'
+    description: 'Previous publish result path forwarded to publish-packages.'
     required: false
   fail-if-missing:
-    description: 'Whether release-record should fail when no release record exists.'
+    description: 'Whether release-record or publish-packages should fail when no release record exists.'
     required: false
     default: 'false'
   id:
     description: 'Package or group id used by tag-release to select one tag from the tags map.'
     required: false
   package:
-    description: 'Package or group id used by tag-release to select one tag from the tags map.'
+    description: 'Package or group id used by tag-release to select one tag from the tags map, or the package id forwarded to publish-packages as --package.'
+    required: false
+  group:
+    description: 'Version-group id forwarded to publish-packages as --group.'
+    required: false
+  ecosystem:
+    description: 'Package ecosystem forwarded to publish-packages as --ecosystem.'
     required: false
   readiness:
     description: 'Readiness artifact path used by publish-plan compatibility mode.'
@@ -273,6 +279,10 @@ inputs:
     description: 'For post-merge-release, immediately open the next sticky cut PR from the default branch when newer changesets already wait after publishing succeeds.'
     required: false
     default: 'false'
+  publish-packages:
+    description: 'For post-merge-release, run monochange step publish-packages after tagging and publishing the provider release.'
+    required: false
+    default: 'false'
 outputs:
   result:
     description: 'Final action result. For merge: fast-forwarded, updated (wait for fresh PR head checks and run again), or dry-run. For fail-when: skipped when should-fail is false and failed when the dispatcher catches the intentional failure.'
@@ -322,6 +332,14 @@ outputs:
     description: 'Whether publish-readiness found a ready release record.'
   output-path:
     description: 'Path to the generated monochange artifact.'
+  tagged:
+    description: 'For post-merge-release, whether tags were created.'
+  release-published:
+    description: 'For post-merge-release, whether the provider release was published.'
+  packages-published:
+    description: 'For post-merge-release, whether packages were published.'
+  published:
+    description: 'Deprecated alias of release-published for post-merge-release. Use release-published instead.'
   head-branch:
     description: 'Release pull request head branch reported by hosted-release.'
   base-branch:

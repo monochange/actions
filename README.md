@@ -816,14 +816,18 @@ Generate a publish plan for the current release.
 
 ## `post-merge-release`
 
-Tag and publish after a release PR merges.
+Tag and publish the provider release after a release PR merges, with optional package publishing and cut sync chaining.
 
 ```yaml
 - uses: monochange/actions/post-merge-release@v0.4.0
   with:
-    from-ref: HEAD
-    branch: release
+    ref: HEAD
+    publish-packages: true
 ```
+
+`publish-packages` defaults to `false`. When enabled, the action runs `monochange step publish-packages` after publishing the provider release and forwards `package`, `group`, `ecosystem`, `resume`, `all`, `stream-output`, and `output` to it.
+
+Outputs include `release-published` and `packages-published`. The old `published` output remains as a deprecated alias of `release-published`. The `target-branch` input is deprecated and ignored: `release-record` and `tag-release` do not accept a branch option, so setting it emits a warning.
 
 ---
 

@@ -68,9 +68,89 @@ describe('runPostMergeRelease', () => {
     ]);
     expect(mockExec).toHaveBeenCalledWith('monochange', ['step', 'tag-release', '--from', 'HEAD']);
     expect(mockExec).toHaveBeenCalledWith('monochange', ['step', 'publish-release']);
+    expect(mockExec).not.toHaveBeenCalledWith(
+      'monochange',
+      expect.arrayContaining(['publish-packages']),
+    );
     expect(mockCore.setOutput).toHaveBeenCalledWith('tagged', 'true');
     expect(mockCore.setOutput).toHaveBeenCalledWith('published', 'true');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('release-published', 'true');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('packages-published', 'false');
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+  });
+
+  it('publishes packages when publish-packages is enabled and forwards its flags', async () => {
+    mockCore.getInput.mockImplementation((name) => {
+      if (name === 'publish-packages') return 'true';
+      if (name === 'package') return 'pkg';
+      if (name === 'group') return 'grp';
+      if (name === 'ecosystem') return 'cargo';
+      if (name === 'resume') return 'previous.json';
+      if (name === 'all') return 'true';
+      if (name === 'stream-output') return 'true';
+      if (name === 'output') return 'result.json';
+      if (name === 'format') return 'json-min';
+      return '';
+    });
+
+    await runPostMergeRelease();
+
+    expect(mockExec).toHaveBeenCalledWith('monochange', [
+      'step',
+      'publish-packages',
+      '--output',
+      'result.json',
+      '--format',
+      'json-min',
+      '--package',
+      'pkg',
+      '--group',
+      'grp',
+      '--ecosystem',
+      'cargo',
+      '--resume',
+      'previous.json',
+      '--all',
+      '--stream-output',
+    ]);
+    expect(mockCore.setOutput).toHaveBeenCalledWith('release-published', 'true');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('published', 'true');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('packages-published', 'true');
+  });
+
+  it('fails when publish-packages fails after the provider release was published', async () => {
+    mockCore.getInput.mockImplementation((name) => (name === 'publish-packages' ? 'true' : ''));
+    mockExec.mockImplementation(async (_cmd, args) => {
+      if (args[0] === 'step' && args[1] === 'publish-packages') {
+        throw new Error('registry rejected');
+      }
+
+      return '';
+    });
+
+    await expect(runPostMergeRelease()).rejects.toThrow('registry rejected');
+
+    expect(mockCore.warning).toHaveBeenCalledWith('publish-packages failed: registry rejected');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('release-published', 'true');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('packages-published', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'failed');
+    expect(mockExec).toHaveBeenCalledTimes(4);
+  });
+
+  it('handles non-Error publish-packages failures', async () => {
+    mockCore.getInput.mockImplementation((name) => (name === 'publish-packages' ? 'true' : ''));
+    mockExec.mockImplementation(async (_cmd, args) => {
+      if (args[0] === 'step' && args[1] === 'publish-packages') {
+        return Promise.reject('retry later');
+      }
+
+      return '';
+    });
+
+    await expect(runPostMergeRelease()).rejects.toThrow('retry later');
+    expect(mockCore.warning).toHaveBeenCalledWith('publish-packages failed: retry later');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('packages-published', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'failed');
   });
 
   it('logs debug info and redacts github-token', async () => {
@@ -133,6 +213,8 @@ describe('runPostMergeRelease', () => {
     await expect(runPostMergeRelease()).rejects.toThrow('publish failed');
 
     expect(mockCore.setOutput).toHaveBeenCalledWith('published', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('release-published', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('packages-published', 'false');
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'failed');
     expect(mockCore.setOutput).not.toHaveBeenCalledWith('result', 'success');
     expect(mockCore.warning).toHaveBeenCalledWith('publish-release failed: publish failed');
@@ -150,7 +232,7 @@ describe('runPostMergeRelease', () => {
     );
   });
 
-  it('uses target-branch when provided', async () => {
+  it('warns and does not forward the deprecated target-branch input', async () => {
     mockCore.getInput.mockImplementation((name) => {
       if (name === 'target-branch') return 'release';
       return '';
@@ -158,6 +240,9 @@ describe('runPostMergeRelease', () => {
 
     await runPostMergeRelease();
 
+    expect(mockCore.warning).toHaveBeenCalledWith(
+      'Input `target-branch` is deprecated and ignored: monochange release-record and tag-release do not accept a branch option.',
+    );
     expect(mockExec).toHaveBeenCalledWith('monochange', [
       'step',
       'release-record',
@@ -165,17 +250,9 @@ describe('runPostMergeRelease', () => {
       'HEAD',
       '--format',
       'json',
-      '--branch',
-      'release',
     ]);
-    expect(mockExec).toHaveBeenCalledWith('monochange', [
-      'step',
-      'tag-release',
-      '--from',
-      'HEAD',
-      '--branch',
-      'release',
-    ]);
+    expect(mockExec).toHaveBeenCalledWith('monochange', ['step', 'tag-release', '--from', 'HEAD']);
+    expect(mockExec).not.toHaveBeenCalledWith('monochange', expect.arrayContaining(['--branch']));
   });
 
   it('handles non-Error thrown during publish-release and fails without follow-on steps', async () => {
@@ -193,6 +270,8 @@ describe('runPostMergeRelease', () => {
     await expect(runPostMergeRelease()).rejects.toThrow('plain string error');
 
     expect(mockCore.setOutput).toHaveBeenCalledWith('published', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('release-published', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('packages-published', 'false');
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'failed');
     expect(mockCore.warning).toHaveBeenCalledWith('publish-release failed: plain string error');
     expect(mockExec).toHaveBeenCalledTimes(3);
@@ -208,12 +287,16 @@ describe('runPostMergeRelease', () => {
 
     expect(mockExec).not.toHaveBeenCalled();
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'dry-run');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('release-published', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('packages-published', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('published', 'false');
     expect(mockCore.info).not.toHaveBeenCalledWith(expect.stringContaining('open-sync-request'));
     expect(mockCore.info).not.toHaveBeenCalledWith(expect.stringContaining('prepare-release'));
 
     vi.clearAllMocks();
     mockCore.getInput.mockImplementation((name) => {
       if (name === 'dry-run') return 'true';
+      if (name === 'publish-packages') return 'true';
       if (name === 'sync-release') return 'true';
       if (name === 'open-next-cut') return 'true';
       return '';
@@ -228,6 +311,9 @@ describe('runPostMergeRelease', () => {
 
     expect(mockExec).not.toHaveBeenCalled();
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'dry-run');
+    expect(mockCore.info).toHaveBeenCalledWith(
+      expect.stringContaining('monochange step publish-packages'),
+    );
     expect(mockCore.info).toHaveBeenCalledWith(expect.stringContaining('open-sync-request'));
     expect(mockCore.info).toHaveBeenCalledWith(expect.stringContaining('prepare-release'));
   });
