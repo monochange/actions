@@ -8,6 +8,7 @@ import { exec, execRequired } from '../../shared/exec';
 import * as github from '../../shared/github';
 import { isRecord, parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
+import { buildPublishPackagesArgs, readPublishPackagesInputs } from '../../shared/publish-packages';
 
 export interface PostMergeReleaseInputs {
   setupMonochange: string;
@@ -17,6 +18,7 @@ export interface PostMergeReleaseInputs {
   githubToken: string;
   syncRelease: boolean;
   openNextCut: boolean;
+  publishPackages: boolean;
   dryRun: boolean;
   debug: boolean;
 }
@@ -28,6 +30,7 @@ function readInputs(): PostMergeReleaseInputs {
     dryRun: getBoolean('dry-run'),
     githubToken: core.getInput('github-token').trim(),
     openNextCut: getBoolean('open-next-cut'),
+    publishPackages: getBoolean('publish-packages'),
     ref: core.getInput('ref').trim() || 'HEAD',
     setupMonochange: core.getInput('setup-monochange').trim() || 'true',
     syncRelease: getBoolean('sync-release'),
@@ -151,10 +154,18 @@ async function withDefaultBranchWorktree<T>(
 
 export async function runPostMergeRelease(): Promise<void> {
   const inputs = readInputs();
+  const publishPackagesInputs = readPublishPackagesInputs();
+  const publishPackagesArgs = buildPublishPackagesArgs(publishPackagesInputs);
 
   if (inputs.debug) {
     core.info(
       `post-merge-release inputs: ${JSON.stringify({ ...inputs, githubToken: inputs.githubToken ? '[redacted]' : '' }, null, 2)}`,
+    );
+  }
+
+  if (inputs.targetBranch) {
+    core.warning(
+      'Input `target-branch` is deprecated and ignored: monochange release-record and tag-release do not accept a branch option.',
     );
   }
 
@@ -164,14 +175,14 @@ export async function runPostMergeRelease(): Promise<void> {
 
   const recordArgs = ['step', 'release-record', '--from', inputs.ref, '--format', 'json'];
 
-  if (inputs.targetBranch) {
-    recordArgs.push('--branch', inputs.targetBranch);
-  }
-
   if (inputs.dryRun) {
     core.info(`Dry-run: would run \`${monochange.command} ${recordArgs.join(' ')}\``);
     core.info(`Dry-run: would run \`${monochange.command} step tag-release --from ${inputs.ref}\``);
     core.info(`Dry-run: would run \`${monochange.command} step publish-release\``);
+
+    if (inputs.publishPackages) {
+      core.info(`Dry-run: would run \`${monochange.command} ${publishPackagesArgs.join(' ')}\``);
+    }
 
     if (inputs.syncRelease) {
       core.info(
@@ -187,6 +198,8 @@ export async function runPostMergeRelease(): Promise<void> {
 
     core.setOutput('result', 'dry-run');
     core.setOutput('tagged', 'false');
+    core.setOutput('release-published', 'false');
+    core.setOutput('packages-published', 'false');
     core.setOutput('published', 'false');
 
     return;
@@ -219,6 +232,8 @@ export async function runPostMergeRelease(): Promise<void> {
     core.info('No release record found for the given ref. Skipping.');
     core.setOutput('result', 'skipped');
     core.setOutput('tagged', 'false');
+    core.setOutput('release-published', 'false');
+    core.setOutput('packages-published', 'false');
     core.setOutput('published', 'false');
 
     return;
@@ -228,6 +243,8 @@ export async function runPostMergeRelease(): Promise<void> {
     core.info('Release record is a synced bookkeeping commit. Skipping duplicate tagging/publish.');
     core.setOutput('result', 'skipped');
     core.setOutput('tagged', 'false');
+    core.setOutput('release-published', 'false');
+    core.setOutput('packages-published', 'false');
     core.setOutput('published', 'false');
 
     return;
@@ -236,10 +253,6 @@ export async function runPostMergeRelease(): Promise<void> {
   // 2. Tag release
   const tagArgs = ['step', 'tag-release', '--from', inputs.ref];
 
-  if (inputs.targetBranch) {
-    tagArgs.push('--branch', inputs.targetBranch);
-  }
-
   await runCli(tagArgs);
 
   core.setOutput('tagged', 'true');
@@ -247,10 +260,13 @@ export async function runPostMergeRelease(): Promise<void> {
   // 3. Publish release
   try {
     await runCli(['step', 'publish-release']);
+    core.setOutput('release-published', 'true');
     core.setOutput('published', 'true');
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     core.warning(`publish-release failed: ${message}`);
+    core.setOutput('release-published', 'false');
+    core.setOutput('packages-published', 'false');
     core.setOutput('published', 'false');
     core.setOutput('json', JSON.stringify(record));
     core.setOutput('result', 'failed');
@@ -258,7 +274,27 @@ export async function runPostMergeRelease(): Promise<void> {
     throw error instanceof Error ? error : new Error(message);
   }
 
-  // 4 & 5. Optional post-publish cut sync and next-cut chaining operate from
+  // 4. Optionally publish packages to registries
+  let packagesPublished = false;
+
+  if (inputs.publishPackages) {
+    try {
+      await runCli(publishPackagesArgs);
+      packagesPublished = true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      core.warning(`publish-packages failed: ${message}`);
+      core.setOutput('packages-published', 'false');
+      core.setOutput('json', JSON.stringify(record));
+      core.setOutput('result', 'failed');
+
+      throw error instanceof Error ? error : new Error(message);
+    }
+  }
+
+  core.setOutput('packages-published', String(packagesPublished));
+
+  // 5 & 6. Optional post-publish cut sync and next-cut chaining operate from
   // clean checkouts of the default branch rather than the just-merged cut.
   if (inputs.syncRelease || inputs.openNextCut) {
     const defaultBranch = await resolveDefaultBranch(inputs.baseBranch);

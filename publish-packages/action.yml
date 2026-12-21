@@ -15,11 +15,11 @@ inputs:
     required: false
     default: '.'
   ref:
-    description: 'Git ref to inspect.'
+    description: 'Git ref retained for future use. Until the CLI supports --from, both the release-record check and publish-packages use HEAD; a non-HEAD value emits a warning.'
     required: false
     default: 'HEAD'
   format:
-    description: 'Output format.'
+    description: 'Output format forwarded to publish-packages as --format.'
     required: false
     default: 'json'
   dry-run:
@@ -27,10 +27,10 @@ inputs:
     required: false
     default: 'false'
   output:
-    description: 'Output artifact path.'
+    description: 'Output artifact path forwarded to publish-packages as --output.'
     required: false
   resume:
-    description: 'Previous publish result to resume from.'
+    description: 'Previous publish result forwarded to publish-packages as --resume.'
     required: false
   all:
     description: 'Pass --all to publish-packages.'
@@ -41,14 +41,17 @@ inputs:
     required: false
     default: 'false'
   fail-if-missing:
-    description: 'Fail when no release record is present.'
+    description: 'Fail when no release record is present. When false, a missing release record skips cleanly with the outputs set.'
     required: false
     default: 'false'
-  id:
-    description: 'Package or group id for tag selection.'
-    required: false
   package:
-    description: 'Package or group id for tag selection.'
+    description: 'Package id forwarded to publish-packages as --package.'
+    required: false
+  group:
+    description: 'Version-group id forwarded to publish-packages as --group.'
+    required: false
+  ecosystem:
+    description: 'Package ecosystem forwarded to publish-packages as --ecosystem.'
     required: false
 outputs:
   result:

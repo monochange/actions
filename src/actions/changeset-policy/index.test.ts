@@ -105,7 +105,7 @@ describe('runChangesetPolicy', () => {
     expect(mockCore.info).toHaveBeenCalled();
   });
 
-  it('passes optional inputs', async () => {
+  it('passes optional inputs without forwarding skip-labels', async () => {
     mockCore.getInput.mockImplementation((name) => {
       if (name === 'changed-paths') return 'src/';
       if (name === 'from') return 'origin/main';
@@ -131,9 +131,32 @@ describe('runChangesetPolicy', () => {
       'bug',
       '--label',
       'feature',
-      '--skip-label',
-      'skip',
     ]);
+    expect(mockExec.mock.calls[0]?.[1]).not.toContain('--skip-label');
+  });
+
+  it('skips locally when a label matches skip-labels', async () => {
+    mockCore.getInput.mockImplementation((name) => {
+      if (name === 'labels') return 'bug,release';
+      if (name === 'skip-labels') return 'release,other';
+
+      return '';
+    });
+
+    await runChangesetPolicy();
+
+    expect(mockResolve).not.toHaveBeenCalled();
+    expect(mockExec).not.toHaveBeenCalled();
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'skipped');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('json', 'null');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('comment', '');
+    expect(mockCore.setOutput).toHaveBeenCalledWith(
+      'summary',
+      'changeset-policy skipped: labels matched skip-labels: release',
+    );
+    expect(mockCore.info).toHaveBeenCalledWith(
+      'changeset-policy skipped: labels matched skip-labels: release',
+    );
   });
 
   it('omits --from when the input is not set', async () => {

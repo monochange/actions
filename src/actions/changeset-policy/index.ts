@@ -62,6 +62,23 @@ export async function runChangesetPolicy(): Promise<void> {
     );
   }
 
+  const labels = inputs.labels ? splitList(inputs.labels) : [];
+  const skipLabels = inputs.skipLabels ? splitList(inputs.skipLabels) : [];
+  const matchedSkipLabels = labels.filter((label) => skipLabels.includes(label));
+
+  if (matchedSkipLabels.length > 0) {
+    const summary = `changeset-policy skipped: labels matched skip-labels: ${matchedSkipLabels.join(', ')}`;
+
+    core.setOutput('json', 'null');
+    core.setOutput('summary', summary);
+    core.setOutput('comment', '');
+    await markPolicyPassedSafely(inputs);
+    core.setOutput('result', 'skipped');
+    core.info(summary);
+
+    return;
+  }
+
   const monochange = await resolveMonochange(inputs.setupMonochange);
 
   core.info(`Using monochange ${monochange.version} from ${monochange.source}`);
@@ -78,16 +95,8 @@ export async function runChangesetPolicy(): Promise<void> {
     }
   }
 
-  if (inputs.labels) {
-    for (const label of splitList(inputs.labels)) {
-      args.push('--label', label);
-    }
-  }
-
-  if (inputs.skipLabels) {
-    for (const label of splitList(inputs.skipLabels)) {
-      args.push('--skip-label', label);
-    }
+  for (const label of labels) {
+    args.push('--label', label);
   }
 
   if (inputs.dryRun) {
