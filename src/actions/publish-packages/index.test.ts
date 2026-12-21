@@ -26,6 +26,42 @@ function diagnostic(code: string, summary: string): string {
   return JSON.stringify({ code, event: 'diagnostic', summary });
 }
 
+function mockPublishRefPreflight(options?: {
+  gitExitCode?: number;
+  headCommit?: string;
+  helpExitCode?: number;
+  helpOutput?: string;
+  refCommit?: string;
+}): void {
+  const {
+    gitExitCode = 0,
+    headCommit = 'abc1234',
+    helpExitCode = 0,
+    helpOutput = '      --from <FROM>  Git ref\n',
+    refCommit = 'abc1234',
+  } = options ?? {};
+
+  mockExec.mockImplementation(async (command, args) => {
+    if (command === 'monochange' && args.includes('--help')) {
+      return { exitCode: helpExitCode, stderr: '', stdout: helpOutput };
+    }
+
+    if (command === 'monochange' && args.includes('release-record')) {
+      return { exitCode: 0, stderr: '', stdout: '{"version":"1.0.0"}' };
+    }
+
+    if (command === 'git') {
+      return {
+        exitCode: gitExitCode,
+        stderr: '',
+        stdout: args[2] === 'HEAD^{commit}' ? headCommit : refCommit,
+      };
+    }
+
+    return { exitCode: 1, stderr: 'unexpected command', stdout: '' };
+  });
+}
+
 describe('runPublishPackages', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -68,6 +104,7 @@ describe('runPublishPackages', () => {
       'output-path',
       '.monochange/publish-result.json',
     );
+    expect(mockExec).toHaveBeenCalledTimes(1);
   });
 
   it('outputs null json when publish output is not JSON', async () => {
@@ -125,21 +162,109 @@ describe('runPublishPackages', () => {
     );
   });
 
-  it('checks HEAD and warns when ref is not HEAD', async () => {
+  it('uses the selected ref for release-record and forwards --from for non-HEAD publish', async () => {
     mockCore.getInput.mockImplementation((name) => (name === 'ref' ? 'origin/main' : ''));
+    mockPublishRefPreflight();
 
     await runPublishPackages();
 
-    expect(mockCore.warning).toHaveBeenCalledWith(
-      expect.stringContaining('Both the release-record check and publish-packages use HEAD'),
-    );
+    expect(mockCore.warning).not.toHaveBeenCalled();
     expect(mockExec).toHaveBeenCalledWith(
       'monochange',
-      ['step', 'release-record', '--from', 'HEAD', '--format', 'json', '--progress-format', 'json'],
+      [
+        'step',
+        'release-record',
+        '--from',
+        'origin/main',
+        '--format',
+        'json',
+        '--progress-format',
+        'json',
+      ],
       { cwd: '.', ignoreReturnCode: true },
     );
-    expect(mockExecRequired.mock.calls[0]?.[1]).not.toContain('--from');
-    expect(mockExecRequired.mock.calls[0]?.[1]).not.toContain('origin/main');
+    expect(mockExecRequired).toHaveBeenCalledWith(
+      'monochange',
+      [
+        'step',
+        'publish-packages',
+        '--output',
+        '.monochange/publish-result.json',
+        '--format',
+        'json',
+        '--from',
+        'origin/main',
+      ],
+      { cwd: '.' },
+    );
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+  });
+
+  it('fails safely before publishing when the installed CLI lacks publish-packages --from', async () => {
+    mockCore.getInput.mockImplementation((name) => (name === 'ref' ? 'origin/main' : ''));
+    mockPublishRefPreflight({ helpOutput: '      --format <FORMAT>\n' });
+
+    await expect(runPublishPackages()).rejects.toThrow('Upgrade monochange');
+    expect(mockExecRequired).not.toHaveBeenCalled();
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('result', 'success');
+  });
+
+  it('fails safely before publishing when checkout HEAD does not match the selected ref', async () => {
+    mockCore.getInput.mockImplementation((name) => (name === 'ref' ? 'origin/main' : ''));
+    mockPublishRefPreflight({ headCommit: 'bbbbbbb', refCommit: 'aaaaaaa' });
+
+    await expect(runPublishPackages()).rejects.toThrow('Check out `origin/main` first');
+    expect(mockExecRequired).not.toHaveBeenCalled();
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('result', 'success');
+  });
+
+  it('logs the selected ref accurately during dry-run without preflight commands', async () => {
+    mockCore.getInput.mockImplementation((name) => {
+      if (name === 'ref') return 'origin/main';
+      if (name === 'dry-run') return 'true';
+      return '';
+    });
+
+    await runPublishPackages();
+
+    expect(mockExec).toHaveBeenCalledTimes(1);
+    expect(mockExecRequired).not.toHaveBeenCalled();
+    expect(mockCore.info).toHaveBeenCalledWith(
+      'Dry-run: would run `monochange step publish-packages --output .monochange/publish-result.json --format json --from origin/main`',
+    );
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'dry-run');
+  });
+
+  it('skips a missing record at the selected ref without running preflight', async () => {
+    mockCore.getInput.mockImplementation((name) => (name === 'ref' ? 'origin/main' : ''));
+    mockExec.mockResolvedValue({
+      exitCode: 1,
+      stderr: diagnostic(
+        'release.record_failed',
+        'no monochange release record found in first-parent ancestry from `origin/main`',
+      ),
+      stdout: '',
+    });
+
+    await runPublishPackages();
+
+    expect(mockExec).toHaveBeenCalledTimes(1);
+    expect(mockExecRequired).not.toHaveBeenCalled();
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'skipped');
+    expect(mockCore.setOutput).toHaveBeenCalledWith(
+      'summary',
+      'No monochange release record found at origin/main.',
+    );
+  });
+
+  it('uses the selected ref in release-record errors', async () => {
+    mockCore.getInput.mockImplementation((name) => (name === 'ref' ? 'origin/main' : ''));
+    mockExec.mockResolvedValue({ exitCode: 1, stderr: '', stdout: '' });
+
+    await expect(runPublishPackages()).rejects.toThrow(
+      'monochange step release-record failed for origin/main.',
+    );
+    expect(mockExecRequired).not.toHaveBeenCalled();
   });
 
   it('supports dry-run without running publish-packages', async () => {

@@ -4,8 +4,8 @@ import { exec, execRequired } from '../../shared/exec';
 import { isRecord, parseMixedOutput, safeJsonParse } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
 import { buildPublishPackagesArgs, readPublishPackagesInputs } from '../../shared/publish-packages';
+import { preflightPublishPackagesRef } from '../../shared/publish-ref';
 
-const CHECK_REF = 'HEAD';
 // Contract from the CLI diagnostic map (crates/monochange/src/output/diagnostic.rs):
 // release.record_failed also covers malformed or unsupported records, so only
 // the exact absent-record summary identifies a missing record.
@@ -73,24 +73,9 @@ export async function runPublishPackages(): Promise<void> {
   const publishInputs = readPublishPackagesInputs();
   const output = publishInputs.output;
 
-  if (ref !== 'HEAD') {
-    core.warning(
-      `publish-packages ref \`${ref}\` is not applied yet: the installed monochange CLI does not support \`--from\` for publish-packages. Both the release-record check and publish-packages use HEAD; \`${ref}\` will be forwarded as \`--from\` once the CLI supports it.`,
-    );
-  }
-
   const record = await exec(
     monochange.command,
-    [
-      'step',
-      'release-record',
-      '--from',
-      CHECK_REF,
-      '--format',
-      'json',
-      '--progress-format',
-      'json',
-    ],
+    ['step', 'release-record', '--from', ref, '--format', 'json', '--progress-format', 'json'],
     { cwd, ignoreReturnCode: true },
   );
   const diagnostics = cliDiagnostics(record.stderr);
@@ -106,21 +91,21 @@ export async function runPublishPackages(): Promise<void> {
     core.setOutput('result', 'skipped');
     core.setOutput('has-release-record', 'false');
     core.setOutput('json', 'null');
-    core.setOutput('summary', `No monochange release record found at ${CHECK_REF}.`);
+    core.setOutput('summary', `No monochange release record found at ${ref}.`);
     return;
   }
 
   if (record.exitCode !== 0) {
-    const fallback = recordOutput || `monochange step release-record failed for ${CHECK_REF}.`;
+    const fallback = recordOutput || `monochange step release-record failed for ${ref}.`;
 
     throw new Error(diagnosticMessage(diagnostics) ?? fallback);
   }
 
   if (!parseMixedOutput(record.stdout)) {
-    throw new Error(`monochange step release-record returned no release record for ${CHECK_REF}.`);
+    throw new Error(`monochange step release-record returned no release record for ${ref}.`);
   }
 
-  const args = buildPublishPackagesArgs(publishInputs);
+  const args = buildPublishPackagesArgs(publishInputs, ref);
 
   if (bool('dry-run')) {
     core.info(`Dry-run: would run \`${monochange.command} ${args.join(' ')}\``);
@@ -128,6 +113,13 @@ export async function runPublishPackages(): Promise<void> {
     core.setOutput('has-release-record', 'true');
     return;
   }
+
+  await preflightPublishPackagesRef({
+    command: monochange.command,
+    cwd,
+    ref,
+    version: monochange.version,
+  });
 
   const stdout = await execRequired(monochange.command, args, { cwd });
   const parsed = parseMixedOutput(stdout);

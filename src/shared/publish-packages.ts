@@ -26,8 +26,15 @@ export function readPublishPackagesInputs(): PublishPackagesCommandInputs {
 }
 
 /** Build the `monochange step publish-packages` argv from resolved action inputs. */
-export function buildPublishPackagesArgs(inputs: PublishPackagesCommandInputs): string[] {
+export function buildPublishPackagesArgs(
+  inputs: PublishPackagesCommandInputs,
+  ref = 'HEAD',
+): string[] {
   const args = ['step', 'publish-packages', '--output', inputs.output, '--format', inputs.format];
+
+  if (ref !== 'HEAD') {
+    args.push('--from', ref);
+  }
 
   if (inputs.package) {
     args.push('--package', inputs.package);

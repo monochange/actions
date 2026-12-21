@@ -10,25 +10,27 @@ After a release PR merges, detect the release record, create tags, publish the p
 
 ## Inputs
 
-| Input              | Required | Default               | Description                                                                                                    |
-| ------------------ | -------- | --------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `setup-monochange` | no       | `true`                | How to resolve monochange                                                                                      |
-| `ref`              | no       | `HEAD`                | Git ref to inspect                                                                                             |
-| `target-branch`    | no       | —                     | **Deprecated and ignored.** `release-record` and `tag-release` do not accept a target branch; setting it warns |
-| `base-branch`      | no       | —                     | Default branch override for `sync-release` and `open-next-cut`                                                 |
-| `github-token`     | no       | `${{ github.token }}` | Token passed to `monochange` as `GITHUB_TOKEN`                                                                 |
-| `publish-packages` | no       | `false`               | Run `monochange step publish-packages` after publishing the provider release                                   |
-| `package`          | no       | —                     | Forwarded to `publish-packages` as `--package`                                                                 |
-| `group`            | no       | —                     | Forwarded to `publish-packages` as `--group`                                                                   |
-| `ecosystem`        | no       | —                     | Forwarded to `publish-packages` as `--ecosystem`                                                               |
-| `resume`           | no       | —                     | Forwarded to `publish-packages` as `--resume`                                                                  |
-| `all`              | no       | `false`               | Forward `--all` to `publish-packages`                                                                          |
-| `stream-output`    | no       | `false`               | Forward `--stream-output` to `publish-packages`                                                                |
-| `output`           | no       | —                     | Forwarded to `publish-packages` as `--output`                                                                  |
-| `sync-release`     | no       | `false`               | Run `open-sync-request` from the default branch after publishing succeeds                                      |
-| `open-next-cut`    | no       | `false`               | Open the next sticky cut PR from the default branch after publishing succeeds                                  |
-| `dry-run`          | no       | `false`               | Show without tagging or publishing                                                                             |
-| `debug`            | no       | `false`               | Enable extra debug logging                                                                                     |
+| Input              | Required | Default               | Description                                                                                                                                                |
+| ------------------ | -------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup-monochange` | no       | `true`                | How to resolve monochange                                                                                                                                  |
+| `ref`              | no       | `HEAD`                | Git ref used for `release-record`, `tag-release`, `publish-release`, and opt-in `publish-packages`; non-`HEAD` refs are forwarded as `--from`/`--from-ref` |
+| `target-branch`    | no       | —                     | **Deprecated and ignored.** `release-record` and `tag-release` do not accept a target branch; setting it warns                                             |
+| `base-branch`      | no       | —                     | Default branch override for `sync-release` and `open-next-cut`                                                                                             |
+| `github-token`     | no       | `${{ github.token }}` | Token passed to `monochange` as `GITHUB_TOKEN`                                                                                                             |
+| `publish-packages` | no       | `false`               | Run `monochange step publish-packages` after publishing the provider release                                                                               |
+| `package`          | no       | —                     | Forwarded to `publish-packages` as `--package`                                                                                                             |
+| `group`            | no       | —                     | Forwarded to `publish-packages` as `--group`                                                                                                               |
+| `ecosystem`        | no       | —                     | Forwarded to `publish-packages` as `--ecosystem`                                                                                                           |
+| `resume`           | no       | —                     | Forwarded to `publish-packages` as `--resume`                                                                                                              |
+| `all`              | no       | `false`               | Forward `--all` to `publish-packages`                                                                                                                      |
+| `stream-output`    | no       | `false`               | Forward `--stream-output` to `publish-packages`                                                                                                            |
+| `output`           | no       | —                     | Forwarded to `publish-packages` as `--output`                                                                                                              |
+| `sync-release`     | no       | `false`               | Run `open-sync-request` from the default branch after publishing succeeds                                                                                  |
+| `open-next-cut`    | no       | `false`               | Open the next sticky cut PR from the default branch after publishing succeeds                                                                              |
+| `dry-run`          | no       | `false`               | Show without tagging or publishing                                                                                                                         |
+| `debug`            | no       | `false`               | Enable extra debug logging                                                                                                                                 |
+
+`post-merge-release` passes `ref` to `release-record` and `tag-release` as `--from`. When `ref` is not `HEAD`, it also passes `--from-ref <ref>` to `publish-release` and `--from <ref>` to `publish-packages` when `publish-packages` is enabled; `HEAD` keeps the original invocations unchanged. Before tagging or publishing with `publish-packages: true` and a non-`HEAD` ref, the action checks that the CLI exposes `publish-packages --from` and `publish-release --from-ref` in `--help` and that `git` resolves `ref` to the same commit as checkout `HEAD`. Unsupported CLIs or mismatched checkouts fail safely with upgrade/checkout guidance before any tagging or provider publishing, never falling back to `HEAD`. Missing records and synced bookkeeping records still skip before this preflight. Dry-run logs the exact non-`HEAD` commands without running preflight or mutating anything.
 
 ## Outputs
 
