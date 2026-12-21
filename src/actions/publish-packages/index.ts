@@ -6,6 +6,10 @@ import { resolveMonochange } from '../../shared/monochange-cli';
 import { buildPublishPackagesArgs, readPublishPackagesInputs } from '../../shared/publish-packages';
 
 const CHECK_REF = 'HEAD';
+// Contract from the CLI diagnostic map (crates/monochange/src/output/diagnostic.rs):
+// release.record_failed also covers malformed or unsupported records, so only
+// the exact absent-record summary identifies a missing record.
+const MISSING_RECORD_SUMMARY_PREFIX = 'no monochange release record found';
 
 function input(name: string, fallback = ''): string {
   return core.getInput(name).trim() || fallback;
@@ -31,6 +35,22 @@ function cliDiagnostics(stderr: string): Record<string, unknown>[] {
   }
 
   return diagnostics;
+}
+
+function missingRecordSummary(diagnostics: Record<string, unknown>[]): string | undefined {
+  for (const diagnostic of diagnostics) {
+    const summary = diagnostic.summary;
+
+    if (
+      diagnostic.code === 'release.record_failed' &&
+      typeof summary === 'string' &&
+      summary.startsWith(MISSING_RECORD_SUMMARY_PREFIX)
+    ) {
+      return summary;
+    }
+  }
+
+  return undefined;
 }
 
 function diagnosticMessage(diagnostics: Record<string, unknown>[]): string | undefined {
@@ -74,20 +94,15 @@ export async function runPublishPackages(): Promise<void> {
     { cwd, ignoreReturnCode: true },
   );
   const diagnostics = cliDiagnostics(record.stderr);
-  const missing =
-    record.exitCode === 0
-      ? !parseMixedOutput(record.stdout)
-      : diagnostics.some((diagnostic) => diagnostic.code === 'release.record_failed');
+  const recordOutput = record.stderr.trim() || record.stdout.trim();
+  const missingSummary = missingRecordSummary(diagnostics);
 
-  if (missing) {
-    const message =
-      diagnosticMessage(diagnostics) ?? `No monochange release record found at ${CHECK_REF}.`;
-
+  if (missingSummary !== undefined) {
     if (failIfMissing) {
-      throw new Error(message);
+      throw new Error(missingSummary);
     }
 
-    core.info(message);
+    core.info(missingSummary);
     core.setOutput('result', 'skipped');
     core.setOutput('has-release-record', 'false');
     core.setOutput('json', 'null');
@@ -96,12 +111,13 @@ export async function runPublishPackages(): Promise<void> {
   }
 
   if (record.exitCode !== 0) {
-    const fallback =
-      record.stderr.trim() ||
-      record.stdout.trim() ||
-      `monochange step release-record failed for ${CHECK_REF}.`;
+    const fallback = recordOutput || `monochange step release-record failed for ${CHECK_REF}.`;
 
     throw new Error(diagnosticMessage(diagnostics) ?? fallback);
+  }
+
+  if (!parseMixedOutput(record.stdout)) {
+    throw new Error(`monochange step release-record returned no release record for ${CHECK_REF}.`);
   }
 
   const args = buildPublishPackagesArgs(publishInputs);

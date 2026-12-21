@@ -183,17 +183,32 @@ describe('runPublishPackages', () => {
     );
   });
 
-  it('skips cleanly when the record command succeeds without a record', async () => {
+  it('fails when the record command succeeds without a parsed record', async () => {
     mockExec.mockResolvedValue({ exitCode: 0, stderr: '{not json', stdout: 'null' });
     mockParse.mockReturnValue(undefined);
 
-    await runPublishPackages();
-
+    await expect(runPublishPackages()).rejects.toThrow(
+      'monochange step release-record returned no release record for HEAD.',
+    );
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('result', 'skipped');
     expect(mockExecRequired).not.toHaveBeenCalled();
-    expect(mockCore.info).toHaveBeenCalledWith('No monochange release record found at HEAD.');
-    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'skipped');
-    expect(mockCore.setOutput).toHaveBeenCalledWith('has-release-record', 'false');
-    expect(mockCore.setOutput).toHaveBeenCalledWith('json', 'null');
+  });
+
+  it('fails when release.record_failed reports a malformed record instead of a missing one', async () => {
+    mockExec.mockResolvedValue({
+      exitCode: 1,
+      stderr: diagnostic(
+        'release.record_failed',
+        'release record schema version 99 is unsupported',
+      ),
+      stdout: '',
+    });
+
+    await expect(runPublishPackages()).rejects.toThrow(
+      'release record schema version 99 is unsupported',
+    );
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('result', 'skipped');
+    expect(mockExecRequired).not.toHaveBeenCalled();
   });
 
   it('fails when the release record is missing and fail-if-missing is true', async () => {
@@ -214,14 +229,27 @@ describe('runPublishPackages', () => {
     expect(mockExecRequired).not.toHaveBeenCalled();
   });
 
-  it('fails with the fallback message for a successful null record when fail-if-missing is true', async () => {
+  it('does not treat a successful null record as missing even with fail-if-missing true', async () => {
     mockCore.getInput.mockImplementation((name) => (name === 'fail-if-missing' ? 'true' : ''));
     mockExec.mockResolvedValue({ exitCode: 0, stderr: '', stdout: 'null' });
     mockParse.mockReturnValue(undefined);
 
     await expect(runPublishPackages()).rejects.toThrow(
-      'No monochange release record found at HEAD.',
+      'monochange step release-record returned no release record for HEAD.',
     );
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('result', 'skipped');
+  });
+
+  it('fails when release.record_failed lacks a string summary', async () => {
+    mockExec.mockResolvedValue({
+      exitCode: 1,
+      stderr: JSON.stringify({ code: 'release.record_failed', event: 'diagnostic', summary: 42 }),
+      stdout: '',
+    });
+
+    await expect(runPublishPackages()).rejects.toThrow('release.record_failed');
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('result', 'skipped');
+    expect(mockExecRequired).not.toHaveBeenCalled();
   });
 
   it('fails on real CLI failures and never treats them as missing', async () => {

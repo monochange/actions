@@ -2,7 +2,7 @@
 
 Runs the `publish-packages` monochange GitHub Action variant.
 
-The action first inspects the release record. When no release record exists it fails if `fail-if-missing` is true; otherwise it skips cleanly with `result: skipped`, `has-release-record: false`, `json: null`, and a summary.
+The action first inspects the release record. When no release record exists it fails if `fail-if-missing` is true; otherwise it skips cleanly with `result: skipped`, `has-release-record: false`, `json: null`, and a summary. Malformed or unsupported records and other CLI failures fail the action.
 
 ## Inputs
 
