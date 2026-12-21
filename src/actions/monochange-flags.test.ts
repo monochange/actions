@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 
@@ -76,14 +76,64 @@ interface CliCommand {
 interface CliSnapshot {
   commands?: CliCommand[];
   global_options?: CliOption[];
+  tool?: { name?: string; version?: string };
 }
 
 interface CliPackage {
   bin?: { monochange?: string };
+  name?: string;
+  version?: string;
 }
+
+interface RootPackage {
+  devDependencies?: Record<string, string>;
+}
+
+const PLATFORM_PACKAGES: Record<string, Record<string, readonly string[]>> = {
+  darwin: {
+    arm64: ['@monochange/cli-darwin-arm64'],
+    x64: ['@monochange/cli-darwin-x64'],
+  },
+  linux: {
+    arm64: ['@monochange/cli-linux-arm64-gnu', '@monochange/cli-linux-arm64-musl'],
+    x64: ['@monochange/cli-linux-x64-gnu', '@monochange/cli-linux-x64-musl'],
+  },
+  win32: {
+    arm64: ['@monochange/cli-win32-arm64-msvc'],
+    x64: ['@monochange/cli-win32-x64-msvc'],
+  },
+};
 
 function optionNames(option: CliOption): string[] {
   return [...(option.names ?? []), ...(option.canonical_name ? [option.canonical_name] : [])];
+}
+
+/** Resolve the native binary owned by the pinned @monochange/cli package. */
+function resolveNativeCliBinary(cliPackageDir: string): string {
+  const candidates = PLATFORM_PACKAGES[process.platform]?.[process.arch] ?? [];
+  const binaryName = process.platform === 'win32' ? 'monochange.exe' : 'monochange';
+  const cliRequire = createRequire(join(cliPackageDir, 'package.json'));
+
+  for (const candidate of candidates) {
+    try {
+      const candidatePackageJson = cliRequire.resolve(`${candidate}/package.json`);
+      const binary = join(dirname(candidatePackageJson), 'bin', binaryName);
+
+      if (existsSync(binary)) {
+        return binary;
+      }
+    } catch {
+      // Try the next platform package candidate.
+    }
+  }
+
+  throw new Error(
+    `Could not resolve the pinned monochange native binary for ${process.platform}/${process.arch} from ${cliPackageDir}.`,
+  );
+}
+
+function commandFailure(detail: string, binary: string): Error {
+  return new Error(`Pinned monochange snapshot failed (${binary}): ${detail}`);
 }
 
 /** Load the machine-readable command and flag surface from the pinned CLI binary. */
@@ -91,12 +141,72 @@ function readCliSurface(): Map<string, Set<string>> {
   const require = createRequire(import.meta.url);
   const packageJsonPath = require.resolve('@monochange/cli/package.json');
   const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as CliPackage;
-  const binary = join(dirname(packageJsonPath), packageJson.bin?.monochange ?? 'bin/monochange.js');
-  const raw = execFileSync(process.execPath, [binary, 'snapshot', '--view', 'full'], {
+  const rootPackage = JSON.parse(
+    readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+  ) as RootPackage;
+  const pinnedVersion = rootPackage.devDependencies?.['@monochange/cli'];
+
+  if (!pinnedVersion || !packageJson.version || packageJson.version !== pinnedVersion) {
+    throw new Error(
+      `Guard resolved @monochange/cli ${packageJson.version ?? 'unknown'} from ${packageJsonPath}, expected pinned devDependency ${pinnedVersion ?? 'unknown'}.`,
+    );
+  }
+
+  const binary = resolveNativeCliBinary(dirname(packageJsonPath));
+  const result = spawnSync(binary, ['snapshot', '--view', 'full'], {
     encoding: 'utf8',
-    maxBuffer: 16 * 1024 * 1024,
+    maxBuffer: 64 * 1024 * 1024,
   });
-  const snapshot = JSON.parse(raw) as CliSnapshot;
+
+  if (result.error) {
+    throw commandFailure(result.error.message, binary);
+  }
+
+  if (result.signal) {
+    throw commandFailure(`terminated by signal ${result.signal}`, binary);
+  }
+
+  if (result.status !== 0) {
+    throw commandFailure(
+      `exited with status ${String(result.status)}: ${result.stderr.trim().slice(-2000)}`,
+      binary,
+    );
+  }
+
+  const raw = result.stdout;
+
+  if (raw.trim() === '') {
+    throw commandFailure('produced empty stdout', binary);
+  }
+
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw commandFailure(
+      `output was incomplete or invalid JSON (${raw.length} bytes): ${error instanceof Error ? error.message : String(error)}`,
+      binary,
+    );
+  }
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw commandFailure('output was not a JSON object', binary);
+  }
+
+  const snapshot = parsed as CliSnapshot;
+
+  if (snapshot.tool?.version !== packageJson.version) {
+    throw commandFailure(
+      `reported version ${snapshot.tool?.version ?? 'unknown'}, expected ${packageJson.version}`,
+      binary,
+    );
+  }
+
+  if (!Array.isArray(snapshot.commands)) {
+    throw commandFailure('snapshot is missing commands', binary);
+  }
+
   const surface = new Map<string, Set<string>>();
   const globalFlags = new Set<string>();
 
@@ -177,17 +287,6 @@ function flagsIn(argv: string[], firstFlagIndex: number): string[] {
 
 function invalidFlags(argv: string[]): string[] {
   const { path, firstFlagIndex } = commandPath(argv);
-
-  if (path === 'run' || path.startsWith('run ')) {
-    // `monochange run <name>` flags are declared by the consumer repository's
-    // monochange.toml command, so they are not part of the CLI binary surface.
-    if (!surface.has('run')) {
-      return ['<run command>'];
-    }
-
-    return [];
-  }
-
   const allowed = surface.get(path);
 
   if (!allowed) {
@@ -356,6 +455,7 @@ describe('monochange action flags match the pinned CLI', () => {
       'comment-on-failure': 'false',
       from: 'origin/main',
       labels: 'bug,feature',
+      'skip-labels': 'skip',
     };
 
     await runChangesetPolicy();

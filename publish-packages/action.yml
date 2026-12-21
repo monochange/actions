@@ -15,7 +15,7 @@ inputs:
     required: false
     default: '.'
   ref:
-    description: 'Git ref to inspect for a release record. Refs other than HEAD are not forwarded to publish-packages yet; a warning is emitted until the monochange CLI supports --from for this step.'
+    description: 'Git ref retained for future use. Until the CLI supports --from, both the release-record check and publish-packages use HEAD; a non-HEAD value emits a warning.'
     required: false
     default: 'HEAD'
   format:

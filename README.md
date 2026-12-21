@@ -738,7 +738,7 @@ Validate that all affected packages have appropriate changesets.
 
 Failure comments use the `comment` field from `monochange step affected-packages`. When the failure message changes, the previous failure moves into a collapsed section, and once the PR passes or is skipped the comment is rewritten with a ✅ checkmark while the history is preserved.
 
-Set `from` to a base git ref (for example `origin/main`, with a `fetch-depth: 0` checkout) to compare against git history instead of an explicit path list and to enable the API classification bump alignment gate: changesets that understate the classified change type fail the policy, while higher bumps only warn. See the full [`changeset-policy` documentation](changeset-policy/README.md).
+Set `from` to a base git ref (for example `origin/main`, with a `fetch-depth: 0` checkout) to compare against git history instead of an explicit path list and to enable the API classification bump alignment gate: changesets that understate the classified change type fail the policy, while higher bumps only warn. `skip-labels` is evaluated locally: when any `labels` entry also appears in `skip-labels`, the action reports `skipped` with a clear summary without running monochange; otherwise only `labels` are forwarded as `--label`. See the full [`changeset-policy` documentation](changeset-policy/README.md).
 
 ---
 

@@ -74,11 +74,13 @@ takes priority over `changed-paths`.
 | `repository`         | no       | `${{ github.repository }}` | Target repository in `owner/repo` format                                                               |
 | `changed-paths`      | no       | —                          | Comma-separated changed paths                                                                          |
 | `from`               | no       | —                          | Base git ref to compare against; enables API classification bump alignment and ignores `changed-paths` |
-| `labels`             | no       | —                          | Comma-separated labels to consider                                                                     |
-| `skip-labels`        | no       | —                          | Comma-separated skip labels                                                                            |
+| `labels`             | no       | —                          | Comma-separated labels on the pull request, forwarded to monochange as `--label`                       |
+| `skip-labels`        | no       | —                          | Comma-separated labels that skip changeset requirements locally when any `labels` entry matches        |
 | `comment-on-failure` | no       | `true`                     | Post/update PR comment on failure                                                                      |
 | `dry-run`            | no       | `false`                    | Validate without posting or failing                                                                    |
 | `debug`              | no       | `false`                    | Enable extra debug logging                                                                             |
+
+If any label in `labels` is also in `skip-labels`, the action sets `result` to `skipped` with a summary naming the matched labels and does not run monochange. Otherwise only `labels` are forwarded as `--label`; skip labels configured in `[changesets.affected].skip_labels` continue to apply inside monochange.
 
 ## Outputs
 

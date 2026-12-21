@@ -6,7 +6,10 @@ import { runPublishPackages } from './index';
 
 vi.mock('@actions/core');
 vi.mock('../../shared/exec', () => ({ exec: vi.fn(), execRequired: vi.fn() }));
-vi.mock('../../shared/json', () => ({ parseMixedOutput: vi.fn() }));
+vi.mock('../../shared/json', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  parseMixedOutput: vi.fn(),
+}));
 vi.mock('../../shared/monochange-cli', () => ({ resolveMonochange: vi.fn() }));
 
 import { exec, execRequired } from '../../shared/exec';
@@ -19,6 +22,10 @@ const mockExecRequired = vi.mocked(execRequired);
 const mockParse = vi.mocked(parseMixedOutput);
 const mockResolve = vi.mocked(resolveMonochange);
 
+function diagnostic(code: string, summary: string): string {
+  return JSON.stringify({ code, event: 'diagnostic', summary });
+}
+
 describe('runPublishPackages', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -30,7 +37,9 @@ describe('runPublishPackages', () => {
     });
     mockExec.mockResolvedValue({ exitCode: 0, stderr: '', stdout: '{"version":"1.0.0"}' });
     mockExecRequired.mockResolvedValue('{"published":[]}');
-    mockParse.mockReturnValue({ published: [] });
+    mockParse.mockImplementation((text: string) =>
+      text.includes('published') ? { published: [] } : { version: '1.0.0' },
+    );
   });
 
   it('checks the release record and runs publish-packages with default output', async () => {
@@ -38,7 +47,7 @@ describe('runPublishPackages', () => {
 
     expect(mockExec).toHaveBeenCalledWith(
       'monochange',
-      ['step', 'release-record', '--from', 'HEAD', '--format', 'json'],
+      ['step', 'release-record', '--from', 'HEAD', '--format', 'json', '--progress-format', 'json'],
       { cwd: '.', ignoreReturnCode: true },
     );
     expect(mockExecRequired).toHaveBeenCalledWith(
@@ -62,7 +71,7 @@ describe('runPublishPackages', () => {
   });
 
   it('outputs null json when publish output is not JSON', async () => {
-    mockParse.mockReturnValue(undefined);
+    mockParse.mockImplementation((text: string) => (text.includes('version') ? {} : undefined));
 
     await runPublishPackages();
 
@@ -89,7 +98,7 @@ describe('runPublishPackages', () => {
     expect(mockResolve).toHaveBeenCalledWith('false');
     expect(mockExec).toHaveBeenCalledWith(
       'monochange',
-      ['step', 'release-record', '--from', 'HEAD', '--format', 'json'],
+      ['step', 'release-record', '--from', 'HEAD', '--format', 'json', '--progress-format', 'json'],
       { cwd: 'packages/app', ignoreReturnCode: true },
     );
     expect(mockExecRequired).toHaveBeenCalledWith(
@@ -116,19 +125,21 @@ describe('runPublishPackages', () => {
     );
   });
 
-  it('warns for a non-HEAD ref and does not forward it as --from', async () => {
+  it('checks HEAD and warns when ref is not HEAD', async () => {
     mockCore.getInput.mockImplementation((name) => (name === 'ref' ? 'origin/main' : ''));
 
     await runPublishPackages();
 
-    expect(mockCore.warning).toHaveBeenCalledWith(expect.stringContaining('not applied yet'));
-    expect(mockCore.warning).toHaveBeenCalledWith(expect.stringContaining('`--from`'));
+    expect(mockCore.warning).toHaveBeenCalledWith(
+      expect.stringContaining('Both the release-record check and publish-packages use HEAD'),
+    );
     expect(mockExec).toHaveBeenCalledWith(
       'monochange',
-      ['step', 'release-record', '--from', 'origin/main', '--format', 'json'],
+      ['step', 'release-record', '--from', 'HEAD', '--format', 'json', '--progress-format', 'json'],
       { cwd: '.', ignoreReturnCode: true },
     );
     expect(mockExecRequired.mock.calls[0]?.[1]).not.toContain('--from');
+    expect(mockExecRequired.mock.calls[0]?.[1]).not.toContain('origin/main');
   });
 
   it('supports dry-run without running publish-packages', async () => {
@@ -141,16 +152,28 @@ describe('runPublishPackages', () => {
     expect(mockCore.setOutput).toHaveBeenCalledWith('has-release-record', 'true');
   });
 
-  it.each([
-    ['stderr', { exitCode: 1, stderr: 'No release record found at HEAD', stdout: '' }],
-    ['stdout', { exitCode: 1, stderr: '', stdout: 'No release record found at HEAD' }],
-  ])('skips cleanly when the release record is missing (%s)', async (_stream, result) => {
-    mockExec.mockResolvedValue(result);
+  it('skips cleanly when the CLI reports a structured missing-record diagnostic', async () => {
+    mockExec.mockResolvedValue({
+      exitCode: 1,
+      stderr: [
+        'Loaded workspace configuration',
+        '{"event":"phase_started"}',
+        '[]',
+        JSON.stringify({ event: 'diagnostic', summary: 1 }),
+        diagnostic(
+          'release.record_failed',
+          'no monochange release record found in first-parent ancestry from `HEAD`',
+        ),
+      ].join('\n'),
+      stdout: '',
+    });
 
     await runPublishPackages();
 
     expect(mockExecRequired).not.toHaveBeenCalled();
-    expect(mockCore.info).toHaveBeenCalledWith('No release record found at HEAD');
+    expect(mockCore.info).toHaveBeenCalledWith(
+      'no monochange release record found in first-parent ancestry from `HEAD`',
+    );
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'skipped');
     expect(mockCore.setOutput).toHaveBeenCalledWith('has-release-record', 'false');
     expect(mockCore.setOutput).toHaveBeenCalledWith('json', 'null');
@@ -160,26 +183,76 @@ describe('runPublishPackages', () => {
     );
   });
 
+  it('skips cleanly when the record command succeeds without a record', async () => {
+    mockExec.mockResolvedValue({ exitCode: 0, stderr: '{not json', stdout: 'null' });
+    mockParse.mockReturnValue(undefined);
+
+    await runPublishPackages();
+
+    expect(mockExecRequired).not.toHaveBeenCalled();
+    expect(mockCore.info).toHaveBeenCalledWith('No monochange release record found at HEAD.');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'skipped');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('has-release-record', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('json', 'null');
+  });
+
   it('fails when the release record is missing and fail-if-missing is true', async () => {
     mockCore.getInput.mockImplementation((name) => (name === 'fail-if-missing' ? 'true' : ''));
-    mockExec.mockResolvedValue({ exitCode: 1, stderr: 'No release record found', stdout: '' });
+    mockExec.mockResolvedValue({
+      exitCode: 1,
+      stderr: diagnostic(
+        'release.record_failed',
+        'no monochange release record found in first-parent ancestry from `HEAD`',
+      ),
+      stdout: '',
+    });
 
-    await expect(runPublishPackages()).rejects.toThrow('No release record found');
+    await expect(runPublishPackages()).rejects.toThrow(
+      'no monochange release record found in first-parent ancestry from `HEAD`',
+    );
     expect(mockCore.setOutput).not.toHaveBeenCalledWith('result', 'skipped');
     expect(mockExecRequired).not.toHaveBeenCalled();
   });
 
-  it('throws non-missing release-record failures', async () => {
-    mockExec.mockResolvedValue({ exitCode: 1, stderr: 'git exploded', stdout: '' });
-
-    await expect(runPublishPackages()).rejects.toThrow('git exploded');
-  });
-
-  it('uses the fallback message when release-record fails without output', async () => {
-    mockExec.mockResolvedValue({ exitCode: 1, stderr: '', stdout: '' });
+  it('fails with the fallback message for a successful null record when fail-if-missing is true', async () => {
+    mockCore.getInput.mockImplementation((name) => (name === 'fail-if-missing' ? 'true' : ''));
+    mockExec.mockResolvedValue({ exitCode: 0, stderr: '', stdout: 'null' });
+    mockParse.mockReturnValue(undefined);
 
     await expect(runPublishPackages()).rejects.toThrow(
-      'monochange step release-record failed for HEAD.',
+      'No monochange release record found at HEAD.',
     );
   });
+
+  it('fails on real CLI failures and never treats them as missing', async () => {
+    mockExec.mockResolvedValue({
+      exitCode: 1,
+      stderr: diagnostic('git.failed', 'could not resolve ref `does-not-exist` to a commit'),
+      stdout: '',
+    });
+
+    await expect(runPublishPackages()).rejects.toThrow(
+      'could not resolve ref `does-not-exist` to a commit',
+    );
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('result', 'skipped');
+    expect(mockExecRequired).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['stderr', { exitCode: 1, stderr: 'git exploded', stdout: '' }, 'git exploded'],
+    ['stdout', { exitCode: 1, stderr: '', stdout: 'git exploded' }, 'git exploded'],
+    [
+      'empty output',
+      { exitCode: 1, stderr: '', stdout: '' },
+      'monochange step release-record failed for HEAD.',
+    ],
+  ])(
+    'fails with the command output when release-record fails (%s)',
+    async (_label, result, message) => {
+      mockExec.mockResolvedValue(result);
+
+      await expect(runPublishPackages()).rejects.toThrow(message);
+      expect(mockCore.setOutput).not.toHaveBeenCalledWith('result', 'skipped');
+    },
+  );
 });

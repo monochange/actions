@@ -1,9 +1,11 @@
 import * as core from '@actions/core';
 
 import { exec, execRequired } from '../../shared/exec';
-import { parseMixedOutput } from '../../shared/json';
+import { isRecord, parseMixedOutput, safeJsonParse } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
 import { buildPublishPackagesArgs, readPublishPackagesInputs } from '../../shared/publish-packages';
+
+const CHECK_REF = 'HEAD';
 
 function input(name: string, fallback = ''): string {
   return core.getInput(name).trim() || fallback;
@@ -13,10 +15,34 @@ function bool(name: string): boolean {
   return ['true', '1', 'yes', 'on'].includes(input(name).toLowerCase());
 }
 
-function isMissingReleaseRecord(output: string): boolean {
-  return /(?:no|not found|missing).*release record|release record.*(?:not found|missing)/i.test(
-    output,
-  );
+function cliDiagnostics(stderr: string): Record<string, unknown>[] {
+  const diagnostics: Record<string, unknown>[] = [];
+
+  for (const line of stderr.split('\n')) {
+    const trimmed = line.trim();
+
+    if (trimmed.startsWith('{')) {
+      const parsed = safeJsonParse(trimmed);
+
+      if (isRecord(parsed) && parsed.event === 'diagnostic') {
+        diagnostics.push(parsed);
+      }
+    }
+  }
+
+  return diagnostics;
+}
+
+function diagnosticMessage(diagnostics: Record<string, unknown>[]): string | undefined {
+  for (const diagnostic of diagnostics) {
+    const summary = diagnostic.summary;
+
+    if (typeof summary === 'string' && summary.trim() !== '') {
+      return summary.trim();
+    }
+  }
+
+  return undefined;
 }
 
 export async function runPublishPackages(): Promise<void> {
@@ -29,32 +55,53 @@ export async function runPublishPackages(): Promise<void> {
 
   if (ref !== 'HEAD') {
     core.warning(
-      `publish-packages ref \`${ref}\` is not applied yet: the installed monochange CLI does not support \`--from\` for publish-packages. It will be forwarded as \`--from\` once the CLI supports it.`,
+      `publish-packages ref \`${ref}\` is not applied yet: the installed monochange CLI does not support \`--from\` for publish-packages. Both the release-record check and publish-packages use HEAD; \`${ref}\` will be forwarded as \`--from\` once the CLI supports it.`,
     );
   }
 
   const record = await exec(
     monochange.command,
-    ['step', 'release-record', '--from', ref, '--format', 'json'],
+    [
+      'step',
+      'release-record',
+      '--from',
+      CHECK_REF,
+      '--format',
+      'json',
+      '--progress-format',
+      'json',
+    ],
     { cwd, ignoreReturnCode: true },
   );
-  const recordOutput = record.stdout.trim() || record.stderr.trim();
+  const diagnostics = cliDiagnostics(record.stderr);
+  const missing =
+    record.exitCode === 0
+      ? !parseMixedOutput(record.stdout)
+      : diagnostics.some((diagnostic) => diagnostic.code === 'release.record_failed');
 
-  if (record.exitCode !== 0) {
-    if (!isMissingReleaseRecord(recordOutput)) {
-      throw new Error(recordOutput || `monochange step release-record failed for ${ref}.`);
-    }
+  if (missing) {
+    const message =
+      diagnosticMessage(diagnostics) ?? `No monochange release record found at ${CHECK_REF}.`;
 
     if (failIfMissing) {
-      throw new Error(recordOutput);
+      throw new Error(message);
     }
 
-    core.info(recordOutput);
+    core.info(message);
     core.setOutput('result', 'skipped');
     core.setOutput('has-release-record', 'false');
     core.setOutput('json', 'null');
-    core.setOutput('summary', `No monochange release record found at ${ref}.`);
+    core.setOutput('summary', `No monochange release record found at ${CHECK_REF}.`);
     return;
+  }
+
+  if (record.exitCode !== 0) {
+    const fallback =
+      record.stderr.trim() ||
+      record.stdout.trim() ||
+      `monochange step release-record failed for ${CHECK_REF}.`;
+
+    throw new Error(diagnosticMessage(diagnostics) ?? fallback);
   }
 
   const args = buildPublishPackagesArgs(publishInputs);

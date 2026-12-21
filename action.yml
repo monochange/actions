@@ -133,7 +133,7 @@ inputs:
     required: false
     default: 'true'
   ref:
-    description: 'Git ref to inspect for release-record, tag-release, and publish-readiness.'
+    description: 'Git ref to inspect for release-record, tag-release, and publish-readiness, or reserved for publish-packages where both the release-record check and publishing use HEAD until the CLI supports --from.'
     required: false
     default: 'HEAD'
   format:

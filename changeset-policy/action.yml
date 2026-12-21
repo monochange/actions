@@ -25,10 +25,10 @@ inputs:
     description: 'Base git ref (e.g. origin/main) to compare against instead of explicit changed paths. Requires a full-history checkout and enables API classification bump alignment: changesets that understate the classified impact fail the policy.'
     required: false
   labels:
-    description: 'Comma-separated list of labels to consider.'
+    description: 'Comma-separated list of labels on the pull request, forwarded to monochange as --label.'
     required: false
   skip-labels:
-    description: 'Comma-separated list of labels that skip changeset requirements.'
+    description: 'Comma-separated labels that skip changeset requirements. When any labels entry is also in skip-labels, the action skips locally without running monochange.'
     required: false
   comment-on-failure:
     description: 'Whether to post a PR comment when the policy check fails.'
