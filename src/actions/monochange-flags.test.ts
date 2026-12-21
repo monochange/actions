@@ -238,6 +238,63 @@ function readCliSurface(): Map<string, Set<string>> {
 
 const surface = readCliSurface();
 
+/**
+ * Read the safe `--help` flag surface from an optional real monochange binary.
+ * Set MONOCHANGE_REAL_CLI=/path/to/monochange to run the non-HEAD ref matrix.
+ */
+function readOptionalRealCliHelpSurface(): Map<string, Set<string>> | undefined {
+  const binary = process.env.MONOCHANGE_REAL_CLI?.trim();
+
+  if (!binary) {
+    return undefined;
+  }
+
+  const helpSurface = new Map<string, Set<string>>();
+
+  for (const step of ['publish-packages', 'publish-release', 'release-record', 'tag-release']) {
+    const result = spawnSync(binary, ['step', step, '--help'], {
+      encoding: 'utf8',
+      maxBuffer: 4 * 1024 * 1024,
+    });
+
+    if (result.error) {
+      throw new Error(`Real monochange help failed (${binary}): ${result.error.message}`);
+    }
+
+    if (result.signal) {
+      throw new Error(`Real monochange help terminated by signal ${result.signal} (${binary})`);
+    }
+
+    if (result.status !== 0) {
+      throw new Error(
+        `Real monochange help failed (${binary}): exited with status ${String(result.status)}: ${result.stderr.trim().slice(-2000)}`,
+      );
+    }
+
+    const output = `${result.stdout}\n${result.stderr}`;
+
+    if (output.trim() === '') {
+      throw new Error(`Real monochange help produced empty output (${binary}) for ${step}`);
+    }
+
+    const flags = new Set<string>();
+
+    for (const match of output.matchAll(/--[a-z0-9][a-z0-9-]*/g)) {
+      const flag = match[0];
+
+      if (flag) {
+        flags.add(flag);
+      }
+    }
+
+    helpSurface.set(`step ${step}`, flags);
+  }
+
+  return helpSurface;
+}
+
+const realCliSurface = readOptionalRealCliHelpSurface();
+
 const mockCore = vi.mocked(core);
 const mockExec = vi.mocked(exec);
 const mockExecRequired = vi.mocked(execRequired);
@@ -285,9 +342,9 @@ function flagsIn(argv: string[], firstFlagIndex: number): string[] {
   return flags;
 }
 
-function invalidFlags(argv: string[]): string[] {
+function invalidFlags(argv: string[], targetSurface: Map<string, Set<string>>): string[] {
   const { path, firstFlagIndex } = commandPath(argv);
-  const allowed = surface.get(path);
+  const allowed = targetSurface.get(path);
 
   if (!allowed) {
     return [`<unknown command ${path}>`];
@@ -296,13 +353,13 @@ function invalidFlags(argv: string[]): string[] {
   return flagsIn(argv, firstFlagIndex).filter((flag) => !allowed.has(flag));
 }
 
-function expectCapturedCommandsToMatchCli(): void {
+function expectCapturedCommandsToMatchCli(targetSurface = surface): void {
   expect(commands.length, 'action invoked monochange at least once').toBeGreaterThan(0);
 
   const violations: string[] = [];
 
   for (const argv of commands) {
-    const invalid = invalidFlags(argv);
+    const invalid = invalidFlags(argv, targetSurface);
 
     if (invalid.length > 0) {
       const { path } = commandPath(argv);
@@ -362,9 +419,24 @@ describe('monochange action flags match the pinned CLI', () => {
     });
     mockExec.mockImplementation(async (command, args) => {
       if (command === 'monochange') {
+        if (args.includes('--help')) {
+          return {
+            exitCode: 0,
+            stderr: '',
+            stdout:
+              args[1] === 'publish-release'
+                ? '      --from-ref <FROM-REF>\n'
+                : '      --from <FROM>\n',
+          };
+        }
+
         commands.push([...args]);
 
         return { exitCode: 0, stderr: '', stdout: '{}' };
+      }
+
+      if (command === 'git' && args[0] === 'rev-parse') {
+        return { exitCode: 0, stderr: '', stdout: 'abc1234\n' };
       }
 
       return { exitCode: 0, stderr: '', stdout: '' };
@@ -412,6 +484,27 @@ describe('monochange action flags match the pinned CLI', () => {
     expectCapturedCommandsToMatchCli();
   });
 
+  it('covers post-merge-release with a non-HEAD ref when package publishing is disabled', async () => {
+    inputs = {
+      ref: 'origin/main',
+      'publish-packages': 'false',
+    };
+
+    await runPostMergeRelease();
+
+    expect(commands).toContainEqual([
+      'step',
+      'release-record',
+      '--from',
+      'origin/main',
+      '--format',
+      'json',
+    ]);
+    expect(commands).toContainEqual(['step', 'tag-release', '--from', 'origin/main']);
+    expect(commands).toContainEqual(['step', 'publish-release', '--from-ref', 'origin/main']);
+    expectCapturedCommandsToMatchCli();
+  });
+
   it('covers publish-packages', async () => {
     inputs = {
       ecosystem: 'cargo',
@@ -419,7 +512,7 @@ describe('monochange action flags match the pinned CLI', () => {
       group: 'grp',
       output: 'result.json',
       package: 'pkg',
-      ref: 'origin/main',
+      ref: 'HEAD',
       resume: 'previous.json',
       all: 'true',
       'stream-output': 'true',
@@ -427,7 +520,9 @@ describe('monochange action flags match the pinned CLI', () => {
 
     await runPublishPackages();
 
-    expect(commands.some((argv) => argv.includes('publish-packages'))).toBe(true);
+    const publishCommand = commands.find((argv) => argv.includes('publish-packages'));
+    expect(publishCommand).toBeDefined();
+    expect(publishCommand).not.toContain('--from');
     expectCapturedCommandsToMatchCli();
   });
 
@@ -599,5 +694,164 @@ describe('monochange action flags match the pinned CLI', () => {
     await runTagRelease();
 
     expectCapturedCommandsToMatchCli();
+  });
+});
+
+const describeRealCli = realCliSurface ? describe : describe.skip;
+
+describeRealCli('monochange action flags match the optional real CLI', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    inputs = {};
+    commands = [];
+    vi.stubEnv('ACTIONS_ID_TOKEN_REQUEST_URL', 'https://token.actions.example/request');
+    vi.stubEnv('ACTIONS_ID_TOKEN_REQUEST_TOKEN', 'request-token');
+    vi.stubEnv('GITHUB_HEAD_REF', '');
+    mockCore.getInput.mockImplementation((name) => inputs[name] ?? '');
+    mockResolve.mockResolvedValue({
+      command: 'monochange',
+      source: 'existing-monochange',
+      version: 'monochange 0.27.0',
+    });
+    mockExec.mockImplementation(async (command, args) => {
+      if (command === 'monochange') {
+        if (args.includes('--help')) {
+          return {
+            exitCode: 0,
+            stderr: '',
+            stdout:
+              args[1] === 'publish-release'
+                ? '      --from-ref <FROM-REF>\n'
+                : '      --from <FROM>\n',
+          };
+        }
+
+        commands.push([...args]);
+
+        return { exitCode: 0, stderr: '', stdout: '{}' };
+      }
+
+      if (command === 'git' && args[0] === 'rev-parse') {
+        return { exitCode: 0, stderr: '', stdout: 'abc1234\n' };
+      }
+
+      return { exitCode: 0, stderr: '', stdout: '' };
+    });
+    mockExecRequired.mockImplementation(async (command, args) => {
+      if (command === 'monochange') {
+        commands.push([...args]);
+      }
+
+      if (args.includes('release-record')) {
+        return JSON.stringify({ version: '1.0.0' });
+      }
+
+      return '{}';
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('finds the new ref-forwarding flags in the real CLI help surface', () => {
+    const cliSurface = realCliSurface;
+
+    if (!cliSurface) {
+      throw new Error('MONOCHANGE_REAL_CLI is required for the real CLI matrix');
+    }
+
+    expect(cliSurface.get('step publish-packages')?.has('--from')).toBe(true);
+    expect(cliSurface.get('step publish-release')?.has('--from-ref')).toBe(true);
+  });
+
+  it('validates non-HEAD publish-packages generated arguments against the real CLI', async () => {
+    const cliSurface = realCliSurface;
+
+    if (!cliSurface) {
+      throw new Error('MONOCHANGE_REAL_CLI is required for the real CLI matrix');
+    }
+
+    inputs = {
+      ecosystem: 'cargo',
+      format: 'json',
+      group: 'grp',
+      output: 'result.json',
+      package: 'pkg',
+      ref: 'origin/main',
+      resume: 'previous.json',
+      all: 'true',
+      'stream-output': 'true',
+    };
+
+    await runPublishPackages();
+
+    expect(commands).toContainEqual([
+      'step',
+      'publish-packages',
+      '--output',
+      'result.json',
+      '--format',
+      'json',
+      '--from',
+      'origin/main',
+      '--package',
+      'pkg',
+      '--group',
+      'grp',
+      '--ecosystem',
+      'cargo',
+      '--resume',
+      'previous.json',
+      '--all',
+      '--stream-output',
+    ]);
+    expectCapturedCommandsToMatchCli(cliSurface);
+  });
+
+  it('validates non-HEAD post-merge-release generated arguments against the real CLI', async () => {
+    const cliSurface = realCliSurface;
+
+    if (!cliSurface) {
+      throw new Error('MONOCHANGE_REAL_CLI is required for the real CLI matrix');
+    }
+
+    inputs = {
+      ecosystem: 'cargo',
+      format: 'json',
+      group: 'grp',
+      output: 'result.json',
+      package: 'pkg',
+      ref: 'origin/main',
+      resume: 'previous.json',
+      all: 'true',
+      'stream-output': 'true',
+      'publish-packages': 'true',
+    };
+
+    await runPostMergeRelease();
+
+    expect(commands).toContainEqual(['step', 'publish-release', '--from-ref', 'origin/main']);
+    expect(commands).toContainEqual([
+      'step',
+      'publish-packages',
+      '--output',
+      'result.json',
+      '--format',
+      'json',
+      '--from',
+      'origin/main',
+      '--package',
+      'pkg',
+      '--group',
+      'grp',
+      '--ecosystem',
+      'cargo',
+      '--resume',
+      'previous.json',
+      '--all',
+      '--stream-output',
+    ]);
+    expectCapturedCommandsToMatchCli(cliSurface);
   });
 });

@@ -9,6 +9,11 @@ import * as github from '../../shared/github';
 import { isRecord, parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
 import { buildPublishPackagesArgs, readPublishPackagesInputs } from '../../shared/publish-packages';
+import {
+  buildPublishReleaseArgs,
+  isNonHeadRef,
+  preflightPublishPackagesRef,
+} from '../../shared/publish-ref';
 
 export interface PostMergeReleaseInputs {
   setupMonochange: string;
@@ -155,7 +160,7 @@ async function withDefaultBranchWorktree<T>(
 export async function runPostMergeRelease(): Promise<void> {
   const inputs = readInputs();
   const publishPackagesInputs = readPublishPackagesInputs();
-  const publishPackagesArgs = buildPublishPackagesArgs(publishPackagesInputs);
+  const publishPackagesArgs = buildPublishPackagesArgs(publishPackagesInputs, inputs.ref);
 
   if (inputs.debug) {
     core.info(
@@ -174,11 +179,13 @@ export async function runPostMergeRelease(): Promise<void> {
   core.info(`Using monochange ${monochange.version} from ${monochange.source}`);
 
   const recordArgs = ['step', 'release-record', '--from', inputs.ref, '--format', 'json'];
+  const tagArgs = ['step', 'tag-release', '--from', inputs.ref];
+  const publishReleaseArgs = buildPublishReleaseArgs(inputs.ref);
 
   if (inputs.dryRun) {
     core.info(`Dry-run: would run \`${monochange.command} ${recordArgs.join(' ')}\``);
-    core.info(`Dry-run: would run \`${monochange.command} step tag-release --from ${inputs.ref}\``);
-    core.info(`Dry-run: would run \`${monochange.command} step publish-release\``);
+    core.info(`Dry-run: would run \`${monochange.command} ${tagArgs.join(' ')}\``);
+    core.info(`Dry-run: would run \`${monochange.command} ${publishReleaseArgs.join(' ')}\``);
 
     if (inputs.publishPackages) {
       core.info(`Dry-run: would run \`${monochange.command} ${publishPackagesArgs.join(' ')}\``);
@@ -250,16 +257,25 @@ export async function runPostMergeRelease(): Promise<void> {
     return;
   }
 
-  // 2. Tag release
-  const tagArgs = ['step', 'tag-release', '--from', inputs.ref];
+  // 2. Preflight explicit package refs before any tagging or provider publish.
+  if (inputs.publishPackages && isNonHeadRef(inputs.ref)) {
+    await preflightPublishPackagesRef({
+      command: monochange.command,
+      cwd: '.',
+      includePublishRelease: true,
+      ref: inputs.ref,
+      version: monochange.version,
+    });
+  }
 
+  // 3. Tag release
   await runCli(tagArgs);
 
   core.setOutput('tagged', 'true');
 
-  // 3. Publish release
+  // 4. Publish release
   try {
-    await runCli(['step', 'publish-release']);
+    await runCli(publishReleaseArgs);
     core.setOutput('release-published', 'true');
     core.setOutput('published', 'true');
   } catch (error) {
@@ -274,7 +290,7 @@ export async function runPostMergeRelease(): Promise<void> {
     throw error instanceof Error ? error : new Error(message);
   }
 
-  // 4. Optionally publish packages to registries
+  // 5. Optionally publish packages to registries
   let packagesPublished = false;
 
   if (inputs.publishPackages) {
@@ -294,7 +310,7 @@ export async function runPostMergeRelease(): Promise<void> {
 
   core.setOutput('packages-published', String(packagesPublished));
 
-  // 5 & 6. Optional post-publish cut sync and next-cut chaining operate from
+  // 6 & 7. Optional post-publish cut sync and next-cut chaining operate from
   // clean checkouts of the default branch rather than the just-merged cut.
   if (inputs.syncRelease || inputs.openNextCut) {
     const defaultBranch = await resolveDefaultBranch(inputs.baseBranch);

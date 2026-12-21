@@ -11,7 +11,7 @@ inputs:
     required: false
     default: 'true'
   ref:
-    description: 'Git ref to inspect for a release record.'
+    description: 'Git ref used for release-record, tag-release, publish-release, and opt-in publish-packages. Non-HEAD refs are passed as --from-ref to publish-release and --from to publish-packages; with package publishing enabled the action verifies CLI flag support and a checkout matching ref before tagging or publishing.'
     required: false
     default: 'HEAD'
   target-branch:
@@ -26,7 +26,7 @@ inputs:
     required: false
     default: ${{ github.token }}
   publish-packages:
-    description: 'Run monochange step publish-packages after the provider release is published. Off by default.'
+    description: 'Run monochange step publish-packages after the provider release is published. Off by default. Non-HEAD refs are forwarded as --from and require CLI support plus a matching checkout before tagging or publishing.'
     required: false
     default: 'false'
   package:

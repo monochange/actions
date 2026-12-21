@@ -15,7 +15,7 @@ inputs:
     required: false
     default: '.'
   ref:
-    description: 'Git ref retained for future use. Until the CLI supports --from, both the release-record check and publish-packages use HEAD; a non-HEAD value emits a warning.'
+    description: 'Git ref used to inspect the release record and, for non-HEAD refs, forwarded to publish-packages as --from. Non-HEAD refs require a CLI with publish-packages --from support and a checkout whose HEAD matches the ref; the action fails before publishing with guidance otherwise.'
     required: false
     default: 'HEAD'
   format:

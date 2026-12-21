@@ -827,6 +827,8 @@ Tag and publish the provider release after a release PR merges, with optional pa
 
 `publish-packages` defaults to `false`. When enabled, the action runs `monochange step publish-packages` after publishing the provider release and forwards `package`, `group`, `ecosystem`, `resume`, `all`, `stream-output`, and `output` to it.
 
+`ref` defaults to `HEAD`. A non-`HEAD` ref is passed to `release-record` and `tag-release` as `--from`, to `publish-release` as `--from-ref`, and to opt-in `publish-packages` as `--from`; `HEAD` keeps the original invocations. With `publish-packages: true` and a non-`HEAD` ref, the action preflights that the CLI supports `publish-packages --from` and `publish-release --from-ref` and that checkout `HEAD` matches `ref`, failing with upgrade/checkout guidance before tagging or publishing instead of falling back to `HEAD`. Missing or synced records still skip before preflight.
+
 Outputs include `release-published` and `packages-published`. The old `published` output remains as a deprecated alias of `release-published`. The `target-branch` input is deprecated and ignored: `release-record` and `tag-release` do not accept a branch option, so setting it emits a warning.
 
 ---

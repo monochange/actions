@@ -38,6 +38,60 @@ const mockParse = vi.mocked(parseMixedOutput);
 const mockCore = vi.mocked(core);
 const mockGithub = vi.mocked(github);
 
+function mockRawPublishRefSupport(options?: {
+  gitExitCode?: number;
+  headCommit?: string;
+  publishPackagesHelpExitCode?: number;
+  publishPackagesHelpHasFrom?: boolean;
+  publishReleaseHelpExitCode?: number;
+  publishReleaseHelpHasFromRef?: boolean;
+  refCommit?: string;
+}): void {
+  const {
+    gitExitCode = 0,
+    headCommit = 'abc1234',
+    publishPackagesHelpExitCode = 0,
+    publishPackagesHelpHasFrom = true,
+    publishReleaseHelpExitCode = 0,
+    publishReleaseHelpHasFromRef = true,
+    refCommit = 'abc1234',
+  } = options ?? {};
+
+  mockExecRaw.mockImplementation(async (command, args) => {
+    if (command === 'monochange' && args.includes('--help')) {
+      if (args[1] === 'publish-packages') {
+        return {
+          exitCode: publishPackagesHelpExitCode,
+          stderr: '',
+          stdout: publishPackagesHelpHasFrom
+            ? '      --from <FROM>  Git ref\n'
+            : '      --format <FORMAT>\n',
+        };
+      }
+
+      if (args[1] === 'publish-release') {
+        return {
+          exitCode: publishReleaseHelpExitCode,
+          stderr: '',
+          stdout: publishReleaseHelpHasFromRef
+            ? '      --from-ref <FROM-REF>  Git ref\n'
+            : '      --format <FORMAT>\n',
+        };
+      }
+    }
+
+    if (command === 'git') {
+      return {
+        exitCode: gitExitCode,
+        stderr: '',
+        stdout: args[2] === 'HEAD^{commit}' ? headCommit : refCommit,
+      };
+    }
+
+    return { exitCode: 1, stderr: 'unexpected command', stdout: '' };
+  });
+}
+
 describe('runPostMergeRelease', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -185,6 +239,231 @@ describe('runPostMergeRelease', () => {
 
     await runPostMergeRelease();
     expect(mockCore.info).toHaveBeenCalledWith(expect.stringContaining('"githubToken": ""'));
+  });
+
+  it('uses an explicit non-HEAD ref for record, tag, and provider release', async () => {
+    mockCore.getInput.mockImplementation((name) => (name === 'ref' ? 'origin/main' : ''));
+
+    await runPostMergeRelease();
+
+    expect(mockExec).toHaveBeenCalledWith('monochange', [
+      'step',
+      'release-record',
+      '--from',
+      'origin/main',
+      '--format',
+      'json',
+    ]);
+    expect(mockExec).toHaveBeenCalledWith('monochange', [
+      'step',
+      'tag-release',
+      '--from',
+      'origin/main',
+    ]);
+    expect(mockExec).toHaveBeenCalledWith('monochange', [
+      'step',
+      'publish-release',
+      '--from-ref',
+      'origin/main',
+    ]);
+    expect(mockExecRaw).not.toHaveBeenCalled();
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+  });
+
+  it('uses the same non-HEAD ref for package publishing after preflight', async () => {
+    mockCore.getInput.mockImplementation((name) => {
+      if (name === 'ref') return 'origin/main';
+      if (name === 'publish-packages') return 'true';
+      if (name === 'package') return 'pkg';
+      if (name === 'group') return 'grp';
+      if (name === 'ecosystem') return 'cargo';
+      if (name === 'resume') return 'previous.json';
+      if (name === 'all') return 'true';
+      if (name === 'stream-output') return 'true';
+      if (name === 'output') return 'result.json';
+      if (name === 'format') return 'json-min';
+      return '';
+    });
+    mockRawPublishRefSupport();
+
+    await runPostMergeRelease();
+
+    expect(mockExecRaw).toHaveBeenCalledWith('monochange', ['step', 'publish-packages', '--help'], {
+      cwd: '.',
+      ignoreReturnCode: true,
+    });
+    expect(mockExecRaw).toHaveBeenCalledWith('monochange', ['step', 'publish-release', '--help'], {
+      cwd: '.',
+      ignoreReturnCode: true,
+    });
+    expect(mockExecRaw).toHaveBeenCalledWith(
+      'git',
+      ['rev-parse', '--verify', 'origin/main^{commit}'],
+      { cwd: '.', ignoreReturnCode: true },
+    );
+    expect(mockExecRaw).toHaveBeenCalledWith('git', ['rev-parse', '--verify', 'HEAD^{commit}'], {
+      cwd: '.',
+      ignoreReturnCode: true,
+    });
+    expect(mockExec).toHaveBeenCalledWith('monochange', [
+      'step',
+      'release-record',
+      '--from',
+      'origin/main',
+      '--format',
+      'json',
+    ]);
+    expect(mockExec).toHaveBeenCalledWith('monochange', [
+      'step',
+      'tag-release',
+      '--from',
+      'origin/main',
+    ]);
+    expect(mockExec).toHaveBeenCalledWith('monochange', [
+      'step',
+      'publish-release',
+      '--from-ref',
+      'origin/main',
+    ]);
+    expect(mockExec).toHaveBeenCalledWith('monochange', [
+      'step',
+      'publish-packages',
+      '--output',
+      'result.json',
+      '--format',
+      'json-min',
+      '--from',
+      'origin/main',
+      '--package',
+      'pkg',
+      '--group',
+      'grp',
+      '--ecosystem',
+      'cargo',
+      '--resume',
+      'previous.json',
+      '--all',
+      '--stream-output',
+    ]);
+    expect(mockCore.setOutput).toHaveBeenCalledWith('packages-published', 'true');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('release-published', 'true');
+  });
+
+  it('fails before tagging or provider publishing when CLI lacks publish-packages --from', async () => {
+    mockCore.getInput.mockImplementation((name) => {
+      if (name === 'ref') return 'origin/main';
+      if (name === 'publish-packages') return 'true';
+      return '';
+    });
+    mockRawPublishRefSupport({ publishPackagesHelpHasFrom: false });
+
+    await expect(runPostMergeRelease()).rejects.toThrow('Upgrade monochange');
+
+    expect(mockExec).toHaveBeenCalledTimes(1);
+    expect(mockExec).toHaveBeenCalledWith('monochange', [
+      'step',
+      'release-record',
+      '--from',
+      'origin/main',
+      '--format',
+      'json',
+    ]);
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('tagged', 'true');
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('release-published', 'true');
+  });
+
+  it('fails before tagging or provider publishing when CLI lacks publish-release --from-ref', async () => {
+    mockCore.getInput.mockImplementation((name) => {
+      if (name === 'ref') return 'origin/main';
+      if (name === 'publish-packages') return 'true';
+      return '';
+    });
+    mockRawPublishRefSupport({ publishReleaseHelpHasFromRef: false });
+
+    await expect(runPostMergeRelease()).rejects.toThrow(
+      'does not support `step publish-release --from-ref <ref>`',
+    );
+
+    expect(mockExec).toHaveBeenCalledTimes(1);
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('tagged', 'true');
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('release-published', 'true');
+  });
+
+  it('fails before tagging when checkout HEAD does not match the requested ref', async () => {
+    mockCore.getInput.mockImplementation((name) => {
+      if (name === 'ref') return 'origin/main';
+      if (name === 'publish-packages') return 'true';
+      return '';
+    });
+    mockRawPublishRefSupport({ headCommit: 'bbbbbbb', refCommit: 'aaaaaaa' });
+
+    await expect(runPostMergeRelease()).rejects.toThrow(
+      'Check out `origin/main` first (for example with actions/checkout using ref: origin/main)',
+    );
+
+    expect(mockExec).toHaveBeenCalledTimes(1);
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('tagged', 'true');
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('release-published', 'true');
+  });
+
+  it('preserves skipped output for synced records on a non-HEAD ref with package publishing', async () => {
+    mockCore.getInput.mockImplementation((name) => {
+      if (name === 'ref') return 'origin/main';
+      if (name === 'publish-packages') return 'true';
+      return '';
+    });
+    mockParse.mockReturnValue({ synced_from_commit: 'abc1234', version: '1.0.0' });
+
+    await runPostMergeRelease();
+
+    expect(mockExec).toHaveBeenCalledTimes(1);
+    expect(mockExecRaw).not.toHaveBeenCalled();
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'skipped');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('packages-published', 'false');
+  });
+
+  it('preserves skipped output for absent records on a non-HEAD ref with package publishing', async () => {
+    mockCore.getInput.mockImplementation((name) => {
+      if (name === 'ref') return 'origin/main';
+      if (name === 'publish-packages') return 'true';
+      return '';
+    });
+    mockParse.mockReturnValue(undefined);
+
+    await runPostMergeRelease();
+
+    expect(mockExec).toHaveBeenCalledTimes(1);
+    expect(mockExecRaw).not.toHaveBeenCalled();
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'skipped');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('packages-published', 'false');
+  });
+
+  it('logs accurate non-HEAD commands for dry-run without running preflight', async () => {
+    mockCore.getInput.mockImplementation((name) => {
+      if (name === 'ref') return 'origin/main';
+      if (name === 'publish-packages') return 'true';
+      if (name === 'package') return 'pkg';
+      if (name === 'dry-run') return 'true';
+      return '';
+    });
+
+    await runPostMergeRelease();
+
+    expect(mockExec).not.toHaveBeenCalled();
+    expect(mockExecRaw).not.toHaveBeenCalled();
+    expect(mockCore.info).toHaveBeenCalledWith(
+      'Dry-run: would run `monochange step release-record --from origin/main --format json`',
+    );
+    expect(mockCore.info).toHaveBeenCalledWith(
+      'Dry-run: would run `monochange step tag-release --from origin/main`',
+    );
+    expect(mockCore.info).toHaveBeenCalledWith(
+      'Dry-run: would run `monochange step publish-release --from-ref origin/main`',
+    );
+    expect(mockCore.info).toHaveBeenCalledWith(
+      'Dry-run: would run `monochange step publish-packages --output .monochange/publish-result.json --format json --from origin/main --package pkg`',
+    );
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'dry-run');
   });
 
   it('skips when no release record found', async () => {
