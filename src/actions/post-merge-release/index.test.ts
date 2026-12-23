@@ -1144,4 +1144,62 @@ describe('runPostMergeRelease', () => {
     expect(mockCore.setOutput).toHaveBeenCalledWith('tags', '{}');
     expect(mockCore.setOutput).not.toHaveBeenCalledWith('cohort', 'web');
   });
+
+  it.each([
+    [
+      'non-array release_targets',
+      { cohort: 'web', release_targets: 'not-an-array' },
+      'Malformed release record: `release_targets` must be an array.',
+    ],
+    [
+      'non-object release target',
+      { cohort: 'web', release_targets: ['not-an-object'] },
+      'Malformed release record: each release target must be an object.',
+    ],
+    [
+      'non-string tagged target id',
+      {
+        cohort: 'web',
+        release_targets: [{ id: 42, tag: true, tag_name: 'pkg-a@1.0.0' }],
+      },
+      'Malformed release record: tagged release target `id` must be a non-empty string.',
+    ],
+    [
+      'empty tagged target id',
+      {
+        cohort: 'web',
+        release_targets: [{ id: '   ', tag: true, tag_name: 'pkg-a@1.0.0' }],
+      },
+      'Malformed release record: tagged release target `id` must be a non-empty string.',
+    ],
+  ])(
+    'rejects malformed release_targets (%s) before preflight, tagging, or publishing',
+    async (_label, record, message) => {
+      mockCore.getInput.mockImplementation((name) => {
+        if (name === 'cohort') return 'web';
+        if (name === 'ref') return 'origin/main';
+        if (name === 'publish-packages') return 'true';
+        return '';
+      });
+      mockParse.mockReturnValue({ record });
+
+      await expect(runPostMergeRelease()).rejects.toThrow(message);
+
+      expect(mockExec).toHaveBeenCalledTimes(1);
+      expect(mockExec).toHaveBeenCalledWith('monochange', [
+        'step',
+        'release-record',
+        '--from',
+        'origin/main',
+        '--format',
+        'json',
+      ]);
+      expect(mockExecRaw).not.toHaveBeenCalled();
+      expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+      expect(mockCore.setOutput).toHaveBeenCalledWith('tags', '{}');
+      expect(mockCore.setOutput).not.toHaveBeenCalledWith('tagged', 'true');
+      expect(mockCore.setOutput).not.toHaveBeenCalledWith('release-published', 'true');
+      expect(mockCore.setOutput).not.toHaveBeenCalledWith('packages-published', 'true');
+    },
+  );
 });
