@@ -37,6 +37,10 @@ inputs:
     description: 'Optional base git ref or commit SHA to cut from.'
     required: false
     default: ''
+  cohort:
+    description: 'Optional release cohort selector (a lowercase named cohort id or `default`) forwarded to monochange step open-release-request as `--cohort <id>` for one prepared release. Requires a cohort-capable CLI. Leave empty to preserve the existing invocation; malformed or reserved values fail before CLI setup.'
+    required: false
+    default: ''
   refresh-command:
     description: 'Pull request comment command that authorizes re-cutting an open cut PR.'
     required: false
@@ -66,6 +70,8 @@ outputs:
     description: 'PR number.'
   release-request-url:
     description: 'PR URL.'
+  cohort:
+    description: 'Release cohort from the explicit selector or authoritative CLI response; empty when omitted without a response cohort, on dry-run, or when the run fails.'
   json:
     description: 'Full JSON metadata.'
 runs:
