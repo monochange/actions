@@ -1,6 +1,6 @@
 import * as core from '@actions/core';
 
-import { parseCohortFilter } from '../../shared/cohort';
+import { DEFAULT_COHORT, isValidNamedCohortId, parseCohortFilter } from '../../shared/cohort';
 import { execRequired } from '../../shared/exec';
 import * as github from '../../shared/github';
 import { isRecord, parseMixedOutput } from '../../shared/json';
@@ -231,25 +231,11 @@ function readResponseCohort(parsedRecord: Record<string, unknown> | undefined): 
     return undefined;
   }
 
-  if (typeof raw !== 'string') {
+  if (typeof raw !== 'string' || (raw !== DEFAULT_COHORT && !isValidNamedCohortId(raw))) {
     throw new Error(
       'Malformed `cohort` in monochange step open-release-request response: expected a lowercase named cohort id or `default`.',
     );
   }
 
-  let responseCohort: string | undefined;
-
-  try {
-    responseCohort = parseCohortFilter(raw);
-  } catch {
-    responseCohort = undefined;
-  }
-
-  if (responseCohort === undefined) {
-    throw new Error(
-      'Malformed `cohort` in monochange step open-release-request response: expected a lowercase named cohort id or `default`.',
-    );
-  }
-
-  return responseCohort;
+  return raw;
 }

@@ -126,24 +126,38 @@ describe('runReleasePr', () => {
     },
   );
 
-  it('emits the authoritative CLI cohort when the selector is omitted', async () => {
-    mockParse.mockReturnValue({
-      baseBranch: 'main',
-      cohort: 'backend',
-      headBranch: 'monochange/release/backend',
-      number: 42,
-      url: 'https://github.com/monochange/actions/pull/42',
-    });
+  it.each(['default', 'backend'])(
+    'emits the authoritative CLI cohort %s when the selector is omitted',
+    async (cohort) => {
+      mockParse.mockReturnValue({
+        baseBranch: 'main',
+        cohort,
+        headBranch: 'monochange/release/backend',
+        number: 42,
+        url: 'https://github.com/monochange/actions/pull/42',
+      });
 
-    await runReleasePr();
+      await runReleasePr();
 
-    expect(mockExec).toHaveBeenCalledWith(
-      'monochange',
-      ['step', 'open-release-request', '--format', 'json'],
-      { cwd: '.' },
-    );
-    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', 'backend');
-  });
+      expect(mockExec).toHaveBeenCalledWith(
+        'monochange',
+        ['step', 'open-release-request', '--format', 'json'],
+        { cwd: '.' },
+      );
+      expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', cohort);
+    },
+  );
+
+  it.each([undefined, null, ''])(
+    'treats absent authoritative CLI cohort %j as empty',
+    async (cohort) => {
+      mockParse.mockReturnValue({ cohort });
+
+      await runReleasePr();
+
+      expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+    },
+  );
 
   it('accepts an authoritative CLI cohort matching the explicit selector', async () => {
     mockCore.getInput.mockImplementation((name) => (name === 'cohort' ? 'backend' : ''));
@@ -177,14 +191,22 @@ describe('runReleasePr', () => {
     expect(mockCore.setOutput).not.toHaveBeenCalledWith('result', 'success');
   });
 
-  it('rejects malformed authoritative CLI cohort metadata and clears cohort output', async () => {
-    mockParse.mockReturnValue({ cohort: 'all' });
+  it.each([
+    ['reserved cohort', 'all'],
+    ['uppercase cohort', 'Backend'],
+    ['padded cohort', ' backend '],
+    ['non-string cohort', 42],
+  ])(
+    'rejects malformed authoritative CLI cohort metadata (%s) and clears cohort output',
+    async (_label, cohort) => {
+      mockParse.mockReturnValue({ cohort });
 
-    await expect(runReleasePr()).rejects.toThrow(
-      'Malformed `cohort` in monochange step open-release-request response',
-    );
-    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
-  });
+      await expect(runReleasePr()).rejects.toThrow(
+        'Malformed `cohort` in monochange step open-release-request response',
+      );
+      expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+    },
+  );
 
   it.each(['all', 'release', 'Web', 'web api', 'web--api'])(
     'rejects malformed explicit cohort %j before CLI setup or execution',

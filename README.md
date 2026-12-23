@@ -796,16 +796,16 @@ Open a release pull request with the current changeset state.
     github-token: ${{ secrets.GITHUB_TOKEN }}
 ```
 
-Pass optional `cohort` (a lowercase named cohort id or `default`; `all` and `release` are reserved) to select one prepared release cohort. `release-pr` validates the trimmed selector, forwards it as `--cohort <id>` to `monochange step open-release-request` (including dry-run previews), and emits `cohort` on success from the explicit selector or the authoritative CLI response; a conflicting CLI response fails, and dry-run or failed runs emit an empty `cohort` output. Omitting `cohort` preserves the existing command arguments and outputs. Cohort selection requires a cohort-capable monochange CLI that accepts `step open-release-request --cohort`; the pinned 0.26.0 CLI does not.
+Pass optional `cohort` (a lowercase named cohort id or `default`, with `all` and `release` reserved) to select one prepared release cohort. `release-pr` validates the trimmed selector and forwards it as `--cohort <id>` to `monochange step open-release-request` including in dry-run previews. On success the action emits `cohort` from the explicit selector or the authoritative CLI response. A conflicting CLI response fails the action. Dry-run and failed runs emit an empty `cohort` output. Omitting `cohort` preserves the existing command arguments and outputs. Cohort selection requires a cohort-capable monochange CLI that accepts `step open-release-request --cohort`. The action's pinned 0.26.0 CLI does not.
 
-Prepare the matching `backend` cohort, then run with a cohort-capable CLI:
+`setup-monochange` defaults to `true`, which first uses any `monochange` found on `PATH` and otherwise downloads the pinned CLI with no capability detection. Prepare the matching `backend` cohort, then replace `REPLACE_WITH_COHORT_CAPABLE_COMMIT_SHA` with the full commit SHA of a `release-pr` commit that includes the cohort input. No published tag is assumed to include it yet. The example uses `setup-monochange: 'false'` to require a compatible CLI already installed on `PATH`.
 
 ```yaml
 - id: release
-  uses: monochange/actions/release-pr@v0.4.0
+  uses: monochange/actions/release-pr@REPLACE_WITH_COHORT_CAPABLE_COMMIT_SHA
   with:
     github-token: ${{ secrets.GITHUB_TOKEN }}
-    setup-monochange: monochange # cohort-capable CLI on PATH
+    setup-monochange: 'false'
     cohort: backend # matches the prepared [cohort.backend] release
 ```
 

@@ -137,7 +137,7 @@ inputs:
     required: false
     default: 'HEAD'
   cohort:
-    description: 'Optional release cohort selector (a lowercase named cohort id or `default`). For release-pr, forward to `monochange step open-release-request --cohort` to select one prepared release cohort and require a cohort-capable CLI; leave empty to preserve existing arguments and outputs. For merge, select and validate exactly one open release PR belonging to the cohort across all open PR pages using authoritative cohort/cut markers and exact branch-component matching (failing closed before checks, git operations, or hooks on missing, invalid, ambiguous, or mismatched metadata); leave empty to keep legacy literal prefix selection across all pages. For post-merge-release, skip tagging and publishing unless the inspected release record cohort matches. Malformed or reserved values fail before any API or CLI calls.'
+    description: 'Optional release cohort selector (a lowercase named cohort id or `default`). For release-pr, forward to `monochange step open-release-request --cohort` to select one prepared release cohort and require a cohort-capable CLI. Leave empty to preserve existing arguments and outputs. For merge, select and validate exactly one open release PR belonging to the cohort across all open PR pages using authoritative cohort/cut markers and exact branch-component matching (failing closed before checks, git operations, or hooks on missing, invalid, ambiguous, or mismatched metadata); leave empty to keep legacy literal prefix selection across all pages. For post-merge-release, skip tagging and publishing unless the inspected release record cohort matches. Malformed or reserved values fail before any API or CLI calls.'
     required: false
     default: ''
   format:
