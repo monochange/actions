@@ -8,7 +8,7 @@ uses: monochange/actions/merge@v0.1.0
 
 It uses the shared runtime bundled at `../dist/index.mjs` and fast-forwards the target branch to the checked PR head. Rebase or cherry-pick preparation updates the PR branch and returns `result: updated` with `merged: false`. Wait for fresh checks on that commit and run the action again to merge.
 
-Pass optional `cohort` (a lowercase named cohort id or `default`) to select and validate exactly one release PR belonging to that cohort across all open PR pages using authoritative rolling (`monochange:cohort-meta`) or frozen cut (`monochange:cut-meta`) PR markers and exact branch/base matching. Leave `cohort` empty for legacy single-PR selection across all open PR pages: unmarked legacy PRs continue to work with an empty `cohort` output, while marked PRs emit their identified `cohort`.
+Pass optional `cohort` (a lowercase named cohort id or `default`) to select and validate exactly one release PR belonging to that cohort across all open PR pages using authoritative rolling (`monochange:cohort-meta`), frozen cut (`monochange:cut-meta`), or matching combined cohort+cut PR markers and exact branch/base matching. Leave `cohort` empty for legacy literal-prefix selection across all open PR pages: unmarked legacy PRs (including non-slash prefixes such as `release-`) continue to work with an empty `cohort` output, while marked PRs emit their identified `cohort`.
 
 See the repository root [`README.md`](../README.md) for:
 

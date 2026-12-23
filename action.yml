@@ -137,7 +137,7 @@ inputs:
     required: false
     default: 'HEAD'
   cohort:
-    description: 'Optional release cohort filter (a lowercase named cohort id or `default`). For merge, select and validate exactly one open release PR belonging to the cohort across all open PR pages (failing closed on missing, invalid, ambiguous, or mismatched metadata/branches); leave empty to keep legacy single-PR selection across all pages. For post-merge-release, skip tagging and publishing unless the inspected release record cohort matches. Malformed or reserved values fail before side effects.'
+    description: 'Optional release cohort filter (a lowercase named cohort id or `default`). For merge, select and validate exactly one open release PR belonging to the cohort across all open PR pages using authoritative cohort/cut markers and exact branch-component matching (failing closed before checks, git operations, or hooks on missing, invalid, ambiguous, or mismatched metadata); leave empty to keep legacy literal prefix selection across all pages. For post-merge-release, skip tagging and publishing unless the inspected release record cohort matches. Malformed or reserved values fail before any API or CLI calls.'
     required: false
     default: ''
   format:

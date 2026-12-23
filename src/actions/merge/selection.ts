@@ -2,19 +2,21 @@ import { DEFAULT_COHORT, isValidNamedCohortId } from '../../shared/cohort';
 import type { GitHubClient, GitHubPullRequest, GitHubPullSummary } from '../../shared/github';
 import { isRecord } from '../../shared/json';
 
+export type ParsedCutMetadata = {
+  kind: 'cut';
+  cohort: string;
+  cutId: string;
+  headBranch: string;
+  cutBaseBranch: string;
+  baseBranch: string;
+};
+
 export type ParsedPullRequestMetadata =
   | {
       kind: 'rolling';
       cohort: string;
     }
-  | {
-      kind: 'cut';
-      cohort: string;
-      cutId: string;
-      headBranch: string;
-      cutBaseBranch: string;
-      baseBranch: string;
-    };
+  | ParsedCutMetadata;
 
 export type PullRequestMetadataParseResult =
   | { status: 'none' }
@@ -86,95 +88,61 @@ function parseJsonObject(
   return parsed;
 }
 
-export function parsePullRequestMetadata(body?: string | null): PullRequestMetadataParseResult {
-  const text = typeof body === 'string' ? body : '';
-  const rollingOpens = [...text.matchAll(ROLLING_MARKER_OPEN)];
-  const cutOpens = [...text.matchAll(CUT_MARKER_OPEN)];
-  const cutEnds = [...text.matchAll(CUT_MARKER_END)];
-
-  if (rollingOpens.length === 0 && cutOpens.length === 0 && cutEnds.length === 0) {
-    return { status: 'none' };
+function parseRollingMarker(
+  text: string,
+  openCount: number,
+): { status: 'valid'; cohort: string } | { status: 'invalid'; reason: string } {
+  if (openCount > 1) {
+    return { status: 'invalid', reason: 'multiple rolling cohort metadata markers' };
   }
 
-  if (rollingOpens.length > 0 && (cutOpens.length > 0 || cutEnds.length > 0)) {
+  const matches = [...text.matchAll(ROLLING_MARKER_FULL)];
+
+  if (matches.length !== 1) {
+    return { status: 'invalid', reason: 'malformed or unclosed rolling cohort metadata marker' };
+  }
+
+  const parsed = parseJsonObject(matches[0]![1]!.trim(), 'rolling cohort metadata marker');
+
+  if (typeof parsed === 'string') {
+    return { status: 'invalid', reason: parsed };
+  }
+
+  if (!Object.hasOwn(parsed, 'cohort')) {
+    return { status: 'invalid', reason: 'rolling cohort metadata marker is missing `cohort`' };
+  }
+
+  const cohort: unknown = parsed.cohort;
+
+  if (cohort !== DEFAULT_COHORT && !isValidNamedCohortId(cohort)) {
     return {
       status: 'invalid',
-      reason: 'conflicting rolling cohort and frozen cut metadata markers',
+      reason: 'rolling cohort metadata `cohort` must be a lowercase named cohort id or `default`',
     };
   }
 
-  if (rollingOpens.length > 0) {
-    if (rollingOpens.length > 1) {
-      return {
-        status: 'invalid',
-        reason: 'multiple rolling cohort metadata markers',
-      };
-    }
+  return { status: 'valid', cohort };
+}
 
-    const rollingMatches = [...text.matchAll(ROLLING_MARKER_FULL)];
-
-    if (rollingMatches.length !== 1) {
-      return {
-        status: 'invalid',
-        reason: 'malformed or unclosed rolling cohort metadata marker',
-      };
-    }
-
-    const rawPayload = rollingMatches[0]![1]!.trim();
-    const parsed = parseJsonObject(rawPayload, 'rolling cohort metadata marker');
-
-    if (typeof parsed === 'string') {
-      return { status: 'invalid', reason: parsed };
-    }
-
-    if (!Object.hasOwn(parsed, 'cohort')) {
-      return {
-        status: 'invalid',
-        reason: 'rolling cohort metadata marker is missing `cohort`',
-      };
-    }
-
-    const cohort: unknown = parsed.cohort;
-
-    if (cohort !== DEFAULT_COHORT && !isValidNamedCohortId(cohort)) {
-      return {
-        status: 'invalid',
-        reason: 'rolling cohort metadata `cohort` must be a lowercase named cohort id or `default`',
-      };
-    }
-
-    return {
-      status: 'valid',
-      metadata: {
-        kind: 'rolling',
-        cohort,
-      },
-    };
+function parseCutMarker(
+  text: string,
+  openCount: number,
+  endCount: number,
+): { status: 'valid'; metadata: ParsedCutMetadata } | { status: 'invalid'; reason: string } {
+  if (openCount > 1 || endCount > 1) {
+    return { status: 'invalid', reason: 'multiple frozen cut metadata markers' };
   }
 
-  if (cutOpens.length > 1 || cutEnds.length > 1) {
-    return {
-      status: 'invalid',
-      reason: 'multiple frozen cut metadata markers',
-    };
+  const matches = [...text.matchAll(CUT_MARKER_FULL)];
+
+  if (openCount !== 1 || endCount !== 1 || matches.length !== 1) {
+    return { status: 'invalid', reason: 'malformed or unclosed frozen cut metadata marker' };
   }
 
-  const cutMatches = [...text.matchAll(CUT_MARKER_FULL)];
-
-  if (cutOpens.length !== 1 || cutEnds.length !== 1 || cutMatches.length !== 1) {
-    return {
-      status: 'invalid',
-      reason: 'malformed or unclosed frozen cut metadata marker',
-    };
-  }
-
-  const rawPayload = cutMatches[0]![1]!.trim();
+  const rawPayload = matches[0]![1]!.trim();
 
   if (rawPayload.includes('-->')) {
-    return {
-      status: 'invalid',
-      reason: 'malformed frozen cut metadata marker',
-    };
+    return { status: 'invalid', reason: 'malformed frozen cut metadata marker' };
   }
 
   const parsed = parseJsonObject(rawPayload, 'frozen cut metadata marker');
@@ -235,6 +203,51 @@ export function parsePullRequestMetadata(body?: string | null): PullRequestMetad
       cutBaseBranch: parsed.cut_base_branch,
       baseBranch: parsed.base_branch,
     },
+  };
+}
+
+export function parsePullRequestMetadata(body?: string | null): PullRequestMetadataParseResult {
+  const text = typeof body === 'string' ? body : '';
+  const rollingOpens = [...text.matchAll(ROLLING_MARKER_OPEN)];
+  const cutOpens = [...text.matchAll(CUT_MARKER_OPEN)];
+  const cutEnds = [...text.matchAll(CUT_MARKER_END)];
+  const hasRolling = rollingOpens.length > 0;
+  const hasCut = cutOpens.length > 0 || cutEnds.length > 0;
+
+  if (!hasRolling && !hasCut) {
+    return { status: 'none' };
+  }
+
+  const rolling = hasRolling ? parseRollingMarker(text, rollingOpens.length) : undefined;
+
+  if (rolling?.status === 'invalid') {
+    return rolling;
+  }
+
+  const cut = hasCut ? parseCutMarker(text, cutOpens.length, cutEnds.length) : undefined;
+
+  if (cut?.status === 'invalid') {
+    return cut;
+  }
+
+  if (rolling && cut) {
+    if (rolling.cohort !== cut.metadata.cohort) {
+      return {
+        status: 'invalid',
+        reason: `conflicting cohort owners between cohort-meta (\`${rolling.cohort}\`) and cut-meta (\`${cut.metadata.cohort}\`)`,
+      };
+    }
+
+    return cut;
+  }
+
+  if (cut) {
+    return cut;
+  }
+
+  return {
+    status: 'valid',
+    metadata: { kind: 'rolling', cohort: rolling!.cohort },
   };
 }
 
@@ -302,12 +315,18 @@ export function validatePullRequestCohort(options: {
   pullRequest: Pick<GitHubPullRequest, 'number' | 'body' | 'base' | 'head'>;
 }): string | undefined {
   const { cohort, headBranchPrefix, pullRequest } = options;
-  const normalizedPrefix = normalizeHeadBranchPrefix(headBranchPrefix);
-  const suffix = extractHeadBranchSuffix(pullRequest.head.ref, normalizedPrefix);
 
-  if (suffix === undefined) {
+  if (cohort !== undefined) {
+    const normalizedPrefix = normalizeHeadBranchPrefix(headBranchPrefix);
+
+    if (extractHeadBranchSuffix(pullRequest.head.ref, normalizedPrefix) === undefined) {
+      throw new Error(
+        `Pull request #${pullRequest.number} head branch ${pullRequest.head.ref} does not match head branch prefix ${normalizedPrefix}/.`,
+      );
+    }
+  } else if (!pullRequest.head.ref.startsWith(headBranchPrefix)) {
     throw new Error(
-      `Pull request #${pullRequest.number} head branch ${pullRequest.head.ref} does not match head branch prefix ${normalizedPrefix}/.`,
+      `Pull request #${pullRequest.number} head branch ${pullRequest.head.ref} does not start with ${headBranchPrefix}.`,
     );
   }
 
@@ -327,6 +346,7 @@ export function validatePullRequestCohort(options: {
     return undefined;
   }
 
+  const normalizedPrefix = normalizeHeadBranchPrefix(headBranchPrefix);
   const mismatch = validateMetadataMatchesPullRequest({
     baseRef: pullRequest.base.ref,
     headRef: pullRequest.head.ref,
@@ -413,6 +433,23 @@ function formatIgnoredCrossRepositoryNote(count: number): string {
   return ` Ignored ${count} cross-repository pull request${count === 1 ? '' : 's'} because allow-cross-repository is false.`;
 }
 
+function throwExpectedOnePullRequest(options: {
+  baseBranch: string;
+  candidates: GitHubPullSummary[];
+  cohort: string | undefined;
+  ignoredCrossRepositoryCount: number;
+}): never {
+  const { baseBranch, candidates, cohort, ignoredCrossRepositoryCount } = options;
+  const candidateList = formatCandidateList(candidates);
+  const crossRepoNote =
+    candidates.length === 0 ? formatIgnoredCrossRepositoryNote(ignoredCrossRepositoryCount) : '';
+  const cohortLabel = cohort ? ` for cohort \`${cohort}\`` : '';
+
+  throw new Error(
+    `Expected exactly one open release pull request${cohortLabel} targeting ${baseBranch}, found ${candidates.length}.${candidateList ? ` Candidates: ${candidateList}.` : ''}${crossRepoNote}`,
+  );
+}
+
 export function selectReleasePullRequestCandidate(options: {
   allowCrossRepository: boolean;
   baseBranch: string;
@@ -429,37 +466,44 @@ export function selectReleasePullRequestCandidate(options: {
     pullRequests,
     repositoryFullName,
   } = options;
-  const normalizedPrefix = normalizeHeadBranchPrefix(headBranchPrefix);
+  const normalizedPrefix =
+    cohort === undefined ? undefined : normalizeHeadBranchPrefix(headBranchPrefix);
   const eligible: { candidate: GitHubPullSummary; suffix: string }[] = [];
   let ignoredCrossRepositoryCount = 0;
 
   for (const candidate of pullRequests) {
     const isOpen = candidate.state === undefined || candidate.state === 'open';
     const matchesBase = candidate.base?.ref === undefined || candidate.base.ref === baseBranch;
-    const suffix =
-      isOpen && matchesBase
-        ? extractHeadBranchSuffix(candidate.head.ref, normalizedPrefix)
-        : undefined;
 
-    if (suffix !== undefined) {
-      if (!allowCrossRepository && isCrossRepositoryCandidate(candidate, repositoryFullName)) {
-        ignoredCrossRepositoryCount += 1;
+    if (isOpen && matchesBase) {
+      let suffix: string | undefined;
+
+      if (normalizedPrefix === undefined) {
+        if (candidate.head.ref.startsWith(headBranchPrefix)) {
+          suffix = candidate.head.ref.slice(headBranchPrefix.length);
+        }
       } else {
-        eligible.push({ candidate, suffix });
+        suffix = extractHeadBranchSuffix(candidate.head.ref, normalizedPrefix);
+      }
+
+      if (suffix !== undefined) {
+        if (!allowCrossRepository && isCrossRepositoryCandidate(candidate, repositoryFullName)) {
+          ignoredCrossRepositoryCount += 1;
+        } else {
+          eligible.push({ candidate, suffix });
+        }
       }
     }
   }
 
   if (cohort === undefined) {
     if (eligible.length !== 1) {
-      const candidates = eligible.map((entry) => entry.candidate);
-      const candidateList = formatCandidateList(candidates);
-      const crossRepoNote =
-        eligible.length === 0 ? formatIgnoredCrossRepositoryNote(ignoredCrossRepositoryCount) : '';
-
-      throw new Error(
-        `Expected exactly one open release pull request targeting ${baseBranch}, found ${eligible.length}.${candidateList ? ` Candidates: ${candidateList}.` : ''}${crossRepoNote}`,
-      );
+      throwExpectedOnePullRequest({
+        baseBranch,
+        candidates: eligible.map((entry) => entry.candidate),
+        cohort,
+        ignoredCrossRepositoryCount,
+      });
     }
 
     return eligible[0]!.candidate;
@@ -487,7 +531,7 @@ export function selectReleasePullRequestCandidate(options: {
         baseRef: candidate.base?.ref ?? baseBranch,
         headRef: candidate.head.ref,
         metadata: parsed.metadata,
-        normalizedPrefix,
+        normalizedPrefix: normalizedPrefix!,
       });
 
       if (mismatch) {
@@ -503,13 +547,12 @@ export function selectReleasePullRequestCandidate(options: {
   }
 
   if (matches.length !== 1) {
-    const candidateList = formatCandidateList(matches);
-    const crossRepoNote =
-      matches.length === 0 ? formatIgnoredCrossRepositoryNote(ignoredCrossRepositoryCount) : '';
-
-    throw new Error(
-      `Expected exactly one open release pull request for cohort \`${cohort}\` targeting ${baseBranch}, found ${matches.length}.${candidateList ? ` Candidates: ${candidateList}.` : ''}${crossRepoNote}`,
-    );
+    throwExpectedOnePullRequest({
+      baseBranch,
+      candidates: matches,
+      cohort,
+      ignoredCrossRepositoryCount,
+    });
   }
 
   return matches[0]!;

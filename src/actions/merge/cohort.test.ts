@@ -832,4 +832,182 @@ describe('merge cohort selection and pagination', () => {
     ).toBe(false);
     expect(await git(remote, ['rev-parse', 'refs/heads/main'])).toBe(baseSha);
   }, 60_000);
+
+  it('handles real CLI combined cohort-meta and cut-meta PR bodies for named, default, fingerprinted, and conflicting cases', async () => {
+    const sdkCutBaseSha = await commit({
+      gitDir: remote,
+      file: 'sdk-cut-base.txt',
+      content: 'sdk-cut-base',
+      parent: baseSha,
+    });
+    await git(remote, ['update-ref', 'refs/heads/release/sdk/v2.0.0', sdkCutBaseSha]);
+    const sdkCutHeadSha = await createFastForwardHead({
+      branch: 'monochange/release/sdk/v2.0.0',
+      baseRef: 'release/sdk/v2.0.0',
+    });
+
+    const namedCombinedBody = [
+      '<!-- monochange:cohort-meta {"cohort":"sdk"} -->',
+      '<!-- monochange:cut-meta:start {"cut_id":"v2.0.0","base_branch":"main","cut_base_branch":"release/sdk/v2.0.0","head_branch":"monochange/release/sdk/v2.0.0","cut_base_commit":"0123456789abcdef0123456789abcdef01234567","targets":["sdk@2.0.0"],"cohort":"sdk"} monochange:cut-meta:end -->',
+    ].join('\n');
+
+    registerPulls([
+      [
+        {
+          number: 110,
+          baseRef: 'release/sdk/v2.0.0',
+          headRef: 'monochange/release/sdk/v2.0.0',
+          body: namedCombinedBody,
+          sha: sdkCutHeadSha,
+        },
+      ],
+    ]);
+
+    const namedCombinedResult = await runMergeAction({
+      inputs: {
+        'base-branch': 'release/sdk/v2.0.0',
+        cohort: 'sdk',
+      },
+    });
+    expect(namedCombinedResult.succeeded, namedCombinedResult.summary).toBe(true);
+    expect(namedCombinedResult.outputs).toMatchObject({
+      result: 'fast-forwarded',
+      merged: 'true',
+      cohort: 'sdk',
+      'pull-request-number': '110',
+    });
+    expect(await git(remote, ['rev-parse', 'refs/heads/release/sdk/v2.0.0'])).toBe(sdkCutHeadSha);
+
+    const defaultCutBaseSha = await commit({
+      gitDir: remote,
+      file: 'default-cut-base.txt',
+      content: 'default-cut-base',
+      parent: baseSha,
+    });
+    await git(remote, ['update-ref', 'refs/heads/release/v1.0.0', defaultCutBaseSha]);
+    const defaultCutHeadSha = await createFastForwardHead({
+      branch: 'monochange/release/v1.0.0',
+      baseRef: 'release/v1.0.0',
+    });
+
+    const defaultCombinedBody = [
+      rollingBody({
+        cohort: 'default',
+        changesets: ['.changeset/default-change.md'],
+        writes: ['package.json'],
+      }),
+      cutBody({
+        cut_id: 'v1.0.0',
+        base_branch: 'main',
+        cut_base_branch: 'release/v1.0.0',
+        head_branch: 'monochange/release/v1.0.0',
+        cut_base_commit: '0123456789abcdef0123456789abcdef01234567',
+        targets: ['app@1.0.0'],
+      }),
+    ].join('\n');
+
+    registerPulls([
+      [
+        {
+          number: 111,
+          baseRef: 'release/v1.0.0',
+          headRef: 'monochange/release/v1.0.0',
+          body: defaultCombinedBody,
+          sha: defaultCutHeadSha,
+        },
+      ],
+    ]);
+
+    const defaultCombinedResult = await runMergeAction({
+      inputs: {
+        'base-branch': 'release/v1.0.0',
+        cohort: 'default',
+      },
+    });
+    expect(defaultCombinedResult.succeeded, defaultCombinedResult.summary).toBe(true);
+    expect(defaultCombinedResult.outputs).toMatchObject({
+      result: 'fast-forwarded',
+      merged: 'true',
+      cohort: 'default',
+      'pull-request-number': '111',
+    });
+
+    requests = [];
+    const conflictingHeadSha = await createFastForwardHead({
+      branch: 'monochange/release/sdk/v3.0.0',
+    });
+    registerPulls([
+      [
+        {
+          number: 112,
+          baseRef: 'main',
+          headRef: 'monochange/release/sdk/v3.0.0',
+          body: [
+            rollingBody({ cohort: 'web', changesets: ['a.md'], writes: ['b.json'] }),
+            cutBody({
+              cut_id: 'v3.0.0',
+              base_branch: 'main',
+              cut_base_branch: 'main',
+              head_branch: 'monochange/release/sdk/v3.0.0',
+              cohort: 'sdk',
+            }),
+          ].join('\n'),
+          sha: conflictingHeadSha,
+        },
+      ],
+    ]);
+
+    const conflictingResult = await runMergeAction({ inputs: { cohort: 'sdk' } });
+    expect(conflictingResult.succeeded).toBe(false);
+    expect(conflictingResult.summary).toContain('conflicting cohort owners');
+    expect(conflictingResult.outputs.cohort).toBe('');
+    expect(
+      requests.some((entry) => entry.includes('/check-runs') || entry.includes('/permission')),
+    ).toBe(false);
+    expect(await git(remote, ['rev-parse', 'refs/heads/main'])).toBe(baseSha);
+  }, 60_000);
+
+  it('preserves literal startsWith for custom non-slash head-branch-prefix on unmarked legacy PRs in auto and explicit modes', async () => {
+    const legacyHeadSha = await createFastForwardHead({ branch: 'release-v1' });
+    registerPulls([
+      [
+        {
+          number: 120,
+          baseRef: 'main',
+          headRef: 'release-v1',
+          body: 'Unmarked legacy release PR',
+          sha: legacyHeadSha,
+        },
+      ],
+    ]);
+
+    const autoDryRun = await runMergeAction({
+      inputs: {
+        'head-branch-prefix': 'release-',
+        'dry-run': 'true',
+      },
+    });
+    expect(autoDryRun.succeeded, autoDryRun.summary).toBe(true);
+    expect(autoDryRun.outputs).toMatchObject({
+      result: 'dry-run',
+      merged: 'false',
+      cohort: '',
+      'pull-request-number': '120',
+    });
+
+    const explicitMerge = await runMergeAction({
+      inputs: {
+        'head-branch-prefix': 'release-',
+        'pull-request': '120',
+      },
+    });
+    expect(explicitMerge.succeeded, explicitMerge.summary).toBe(true);
+    expect(explicitMerge.outputs).toMatchObject({
+      result: 'fast-forwarded',
+      merged: 'true',
+      cohort: '',
+      'pull-request-number': '120',
+    });
+    expect(await git(remote, ['rev-parse', 'refs/heads/main'])).toBe(legacyHeadSha);
+  }, 60_000);
 });

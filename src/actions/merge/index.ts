@@ -353,6 +353,16 @@ function readInputs(): MergeInputs {
     throw error;
   }
 
+  const rawHeadBranchPrefix = core
+    .getInput('head-branch-prefix', {
+      required: true,
+    })
+    .trim();
+
+  if (cohort !== undefined) {
+    normalizeHeadBranchPrefix(rawHeadBranchPrefix);
+  }
+
   return {
     allowCrossRepository: getBooleanInput('allow-cross-repository'),
     baseBranch: core.getInput('base-branch', { required: true }).trim(),
@@ -361,11 +371,7 @@ function readInputs(): MergeInputs {
     debug: getBooleanInput('debug'),
     dryRun: getBooleanInput('dry-run'),
     githubToken: core.getInput('github-token', { required: true }).trim(),
-    headBranchPrefix: normalizeHeadBranchPrefix(
-      core.getInput('head-branch-prefix', {
-        required: true,
-      }),
-    ),
+    headBranchPrefix: rawHeadBranchPrefix,
     postUpdateScript: getOptionalInput('post-update-script'),
     postUpdateWorkflow: getOptionalInput('post-update-workflow'),
     pullRequestNumber: parsePullRequestNumber(pullRequest),
@@ -540,11 +546,17 @@ function validatePullRequest(options: {
     );
   }
 
-  const normalizedPrefix = normalizeHeadBranchPrefix(headBranchPrefix);
+  if (cohort !== undefined) {
+    const normalizedPrefix = normalizeHeadBranchPrefix(headBranchPrefix);
 
-  if (extractHeadBranchSuffix(pullRequest.head.ref, normalizedPrefix) === undefined) {
+    if (extractHeadBranchSuffix(pullRequest.head.ref, normalizedPrefix) === undefined) {
+      throw new Error(
+        `Pull request #${pullRequest.number} head branch ${pullRequest.head.ref} does not start with ${normalizedPrefix}/.`,
+      );
+    }
+  } else if (!pullRequest.head.ref.startsWith(headBranchPrefix)) {
     throw new Error(
-      `Pull request #${pullRequest.number} head branch ${pullRequest.head.ref} does not start with ${normalizedPrefix}/.`,
+      `Pull request #${pullRequest.number} head branch ${pullRequest.head.ref} does not start with ${headBranchPrefix}.`,
     );
   }
 
@@ -563,7 +575,7 @@ function validatePullRequest(options: {
 
   return validatePullRequestCohort({
     cohort,
-    headBranchPrefix: normalizedPrefix,
+    headBranchPrefix,
     pullRequest,
   });
 }

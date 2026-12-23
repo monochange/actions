@@ -138,16 +138,104 @@ describe('parsePullRequestMetadata', () => {
     });
   });
 
+  it('parses combined cohort-meta and cut-meta markers when owners match', () => {
+    const cliNamedCutBody = [
+      '<!-- monochange:cohort-meta {"cohort":"sdk"} -->',
+      '<!-- monochange:cut-meta:start {"cut_id":"v2.0.0","base_branch":"main","cut_base_branch":"release/sdk/v2.0.0","head_branch":"monochange/release/sdk/v2.0.0","cut_base_commit":"0123456789abcdef0123456789abcdef01234567","targets":["sdk@2.0.0"],"cohort":"sdk"} monochange:cut-meta:end -->',
+    ].join('\n');
+
+    expect(parsePullRequestMetadata(cliNamedCutBody)).toEqual({
+      status: 'valid',
+      metadata: {
+        kind: 'cut',
+        cohort: 'sdk',
+        cutId: 'v2.0.0',
+        headBranch: 'monochange/release/sdk/v2.0.0',
+        cutBaseBranch: 'release/sdk/v2.0.0',
+        baseBranch: 'main',
+      },
+    });
+
+    const fingerprintedNamedCutBody = [
+      rollingBody({
+        cohort: 'sdk',
+        changesets: ['.changeset/add-sdk.md'],
+        writes: ['packages/sdk/package.json'],
+      }),
+      cutBody({
+        cut_id: 'v2.0.0',
+        base_branch: 'main',
+        cut_base_branch: 'release/sdk/v2.0.0',
+        head_branch: 'monochange/release/sdk/v2.0.0',
+        cohort: 'sdk',
+      }),
+    ].join('\n');
+
+    expect(parsePullRequestMetadata(fingerprintedNamedCutBody)).toEqual({
+      status: 'valid',
+      metadata: {
+        kind: 'cut',
+        cohort: 'sdk',
+        cutId: 'v2.0.0',
+        headBranch: 'monochange/release/sdk/v2.0.0',
+        cutBaseBranch: 'release/sdk/v2.0.0',
+        baseBranch: 'main',
+      },
+    });
+
+    const combinedDefaultCutBody = [
+      rollingBody({ cohort: 'default', changesets: ['a.md'], writes: ['package.json'] }),
+      cutBody({
+        cut_id: 'v1.0.0',
+        base_branch: 'main',
+        cut_base_branch: 'release/v1.0.0',
+        head_branch: 'monochange/release/v1.0.0',
+      }),
+    ].join('\n');
+
+    expect(parsePullRequestMetadata(combinedDefaultCutBody)).toEqual({
+      status: 'valid',
+      metadata: {
+        kind: 'cut',
+        cohort: 'default',
+        cutId: 'v1.0.0',
+        headBranch: 'monochange/release/v1.0.0',
+        cutBaseBranch: 'release/v1.0.0',
+        baseBranch: 'main',
+      },
+    });
+  });
+
   it.each([
     [
-      'conflicting rolling and cut markers',
-      `${rollingBody({ cohort: 'sdk' })}\n${cutBody({ cut_id: 'c1', head_branch: 'monochange/release/sdk/c1', cut_base_branch: 'main', base_branch: 'main', cohort: 'sdk' })}`,
-      'conflicting rolling cohort and frozen cut metadata markers',
+      'conflicting named owners between cohort-meta and cut-meta',
+      `${rollingBody({ cohort: 'sdk' })}\n${cutBody({ cut_id: 'v2.0.0', head_branch: 'monochange/release/web/v2.0.0', cut_base_branch: 'release/web/v2.0.0', base_branch: 'main', cohort: 'web' })}`,
+      'conflicting cohort owners between cohort-meta (`sdk`) and cut-meta (`web`)',
+    ],
+    [
+      'conflicting named cohort-meta and implicit default cut-meta',
+      `${rollingBody({ cohort: 'sdk' })}\n${cutBody({ cut_id: 'v2.0.0', head_branch: 'monochange/release/v2.0.0', cut_base_branch: 'release/v2.0.0', base_branch: 'main' })}`,
+      'conflicting cohort owners between cohort-meta (`sdk`) and cut-meta (`default`)',
+    ],
+    [
+      'conflicting default cohort-meta and named cut-meta',
+      `${rollingBody({ cohort: 'default' })}\n${cutBody({ cut_id: 'v2.0.0', head_branch: 'monochange/release/sdk/v2.0.0', cut_base_branch: 'release/sdk/v2.0.0', base_branch: 'main', cohort: 'sdk' })}`,
+      'conflicting cohort owners between cohort-meta (`default`) and cut-meta (`sdk`)',
     ],
     [
       'rolling marker with stray cut end',
       `${rollingBody({ cohort: 'sdk' })}\nmonochange:cut-meta:end -->`,
-      'conflicting rolling cohort and frozen cut metadata markers',
+      'malformed or unclosed frozen cut metadata marker',
+    ],
+    [
+      'duplicate rolling markers alongside valid cut marker',
+      `${rollingBody({ cohort: 'sdk' })}\n${rollingBody({ cohort: 'sdk' })}\n${cutBody({ cut_id: 'v2.0.0', head_branch: 'monochange/release/sdk/v2.0.0', cut_base_branch: 'release/sdk/v2.0.0', base_branch: 'main', cohort: 'sdk' })}`,
+      'multiple rolling cohort metadata markers',
+    ],
+    [
+      'valid rolling marker alongside duplicate cut markers',
+      `${rollingBody({ cohort: 'sdk' })}\n${cutBody({ cut_id: 'v2.0.0', head_branch: 'monochange/release/sdk/v2.0.0', cut_base_branch: 'release/sdk/v2.0.0', base_branch: 'main', cohort: 'sdk' })}\n${cutBody({ cut_id: 'v2.0.1', head_branch: 'monochange/release/sdk/v2.0.1', cut_base_branch: 'release/sdk/v2.0.1', base_branch: 'main', cohort: 'sdk' })}`,
+      'multiple frozen cut metadata markers',
     ],
     [
       'multiple rolling markers',
@@ -301,7 +389,7 @@ describe('validatePullRequestCohort', () => {
     };
   }
 
-  it('accepts unmarked legacy PRs only when no cohort selector is supplied', () => {
+  it('accepts unmarked legacy PRs only when no cohort selector is supplied and preserves literal startsWith', () => {
     expect(
       validatePullRequestCohort({
         cohort: undefined,
@@ -309,6 +397,33 @@ describe('validatePullRequestCohort', () => {
         pullRequest: makePr({ headRef: 'monochange/release/release' }),
       }),
     ).toBeUndefined();
+
+    expect(
+      validatePullRequestCohort({
+        cohort: undefined,
+        headBranchPrefix: 'release-',
+        pullRequest: makePr({ headRef: 'release-v1' }),
+      }),
+    ).toBeUndefined();
+
+    expect(() =>
+      validatePullRequestCohort({
+        cohort: undefined,
+        headBranchPrefix: 'release-',
+        pullRequest: makePr({ headRef: 'other-v1' }),
+      }),
+    ).toThrow('does not start with release-');
+
+    expect(() =>
+      validatePullRequestCohort({
+        cohort: 'sdk',
+        headBranchPrefix: 'release-',
+        pullRequest: makePr({
+          headRef: 'release-sdk',
+          body: rollingBody({ cohort: 'sdk' }),
+        }),
+      }),
+    ).toThrow('does not match head branch prefix release-/');
 
     expect(() =>
       validatePullRequestCohort({
@@ -485,6 +600,35 @@ describe('validatePullRequestCohort', () => {
         }),
       }),
     ).toThrow('invalid metadata');
+
+    const combinedCutBody = [
+      '<!-- monochange:cohort-meta {"cohort":"sdk"} -->',
+      '<!-- monochange:cut-meta:start {"cut_id":"v2.0.0","base_branch":"main","cut_base_branch":"release/sdk/v2.0.0","head_branch":"monochange/release/sdk/v2.0.0","cut_base_commit":"0123456789abcdef0123456789abcdef01234567","targets":["sdk@2.0.0"],"cohort":"sdk"} monochange:cut-meta:end -->',
+    ].join('\n');
+
+    expect(
+      validatePullRequestCohort({
+        cohort: 'sdk',
+        headBranchPrefix: 'monochange/release/',
+        pullRequest: makePr({
+          headRef: 'monochange/release/sdk/v2.0.0',
+          baseRef: 'release/sdk/v2.0.0',
+          body: combinedCutBody,
+        }),
+      }),
+    ).toBe('sdk');
+
+    expect(() =>
+      validatePullRequestCohort({
+        cohort: 'sdk',
+        headBranchPrefix: 'monochange/release/',
+        pullRequest: makePr({
+          headRef: 'monochange/release/sdk',
+          baseRef: 'release/sdk/v2.0.0',
+          body: combinedCutBody,
+        }),
+      }),
+    ).toThrow('does not match frozen cut metadata `head_branch`');
   });
 });
 
@@ -541,18 +685,30 @@ describe('selectReleasePullRequestCandidate', () => {
       ref: 'monochange/release/other',
       base: { ref: 'develop', repo: { full_name: 'example/project' } },
     });
-    const siblingPrefix = makeCandidate({ number: 13, ref: 'monochange/release-v2/release' });
+    const nonMatchingPrefix = makeCandidate({ number: 13, ref: 'feat/release' });
 
     expect(
       selectReleasePullRequestCandidate({
         allowCrossRepository: false,
         baseBranch: 'main',
         cohort: undefined,
-        headBranchPrefix: 'monochange/release',
-        pullRequests: [closed, wrongBase, siblingPrefix, legacy],
+        headBranchPrefix: 'monochange/release/',
+        pullRequests: [closed, wrongBase, nonMatchingPrefix, legacy],
         repositoryFullName: 'example/project',
       }),
     ).toEqual(legacy);
+
+    const customPrefixLegacy = makeCandidate({ number: 15, ref: 'release-v1' });
+    expect(
+      selectReleasePullRequestCandidate({
+        allowCrossRepository: false,
+        baseBranch: 'main',
+        cohort: undefined,
+        headBranchPrefix: 'release-',
+        pullRequests: [nonMatchingPrefix, customPrefixLegacy],
+        repositoryFullName: 'example/project',
+      }),
+    ).toEqual(customPrefixLegacy);
 
     const minimalSummary: GitHubPullSummary = {
       number: 14,

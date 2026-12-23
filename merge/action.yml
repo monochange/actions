@@ -29,7 +29,7 @@ inputs:
     required: false
     default: monochange/release/
   cohort:
-    description: 'Optional release cohort selector (a lowercase named cohort id or `default`). Leave empty for legacy single-PR selection across all open PR pages; when set, require authoritative rolling or cut metadata and a matching branch for that cohort, failing closed on missing, invalid, ambiguous, or mismatched metadata.'
+    description: 'Optional release cohort selector (a lowercase named cohort id or `default`). Leave empty for legacy literal prefix selection across all open PR pages; when set, require authoritative rolling or cut metadata (or a matching pair of both) and exact branch-component matching for that cohort, failing closed before checks, git operations, or hooks on missing, invalid, ambiguous, or mismatched metadata.'
     required: false
     default: ''
   required-failing-check:
