@@ -829,7 +829,24 @@ Tag and publish the provider release after a release PR merges, with optional pa
 
 `ref` defaults to `HEAD`. A non-`HEAD` ref is passed to `release-record` and `tag-release` as `--from`, to `publish-release` as `--from-ref`, and to opt-in `publish-packages` as `--from`; `HEAD` keeps the original invocations. With `publish-packages: true` and a non-`HEAD` ref, the action preflights that the CLI supports `publish-packages --from` and `publish-release --from-ref` and that checkout `HEAD` matches `ref`, failing with upgrade/checkout guidance before tagging or publishing instead of falling back to `HEAD`. Missing or synced records still skip before preflight.
 
-Outputs include `release-published` and `packages-published`. The old `published` output remains as a deprecated alias of `release-published`. The `target-branch` input is deprecated and ignored: `release-record` and `tag-release` do not accept a branch option, so setting it emits a warning.
+`cohort` is an optional filter for the inspected release record: named IDs use `^[a-z0-9]+(?:[-_][a-z0-9]+)*$`, and when `cohort` is nonempty the action skips before preflight, tagging, or publishing unless the record cohort matches. Records that omit a cohort report `default`; `default`, `all`, and `release` are reserved in a record, though `default` is allowed as a filter. On success, `cohort` is the inspected record cohort and `tags` is the JSON map of tagged release target ids to tag names, omitting untagged targets. Skipped, dry-run, and failed runs emit an empty `cohort` and `{}` for `tags`, so gate downstream deployment jobs on `result == 'success'` as well as the cohort value. Non-object records and malformed cohort values fail before side effects.
+
+```yaml
+- id: release
+  uses: monochange/actions/post-merge-release@v0.4.0
+  with:
+    ref: HEAD
+    publish-packages: true
+    cohort: web
+
+- name: deploy web cohort
+  if: steps.release.outputs.result == 'success' && steps.release.outputs.cohort == 'web'
+  env:
+    RELEASE_TAGS: ${{ steps.release.outputs.tags }}
+  run: ./scripts/deploy-web.sh "$RELEASE_TAGS"
+```
+
+Outputs include `release-published`, `packages-published`, `cohort`, and `tags`. The old `published` output remains as a deprecated alias of `release-published`. The `target-branch` input is deprecated and ignored: `release-record` and `tag-release` do not accept a branch option, so setting it emits a warning. See the full [`post-merge-release` documentation](post-merge-release/README.md).
 
 ---
 

@@ -89,12 +89,22 @@ describe('action metadata descriptions', () => {
     }
     expect(releasePr.inputs?.['minimum-reviewer-permission']?.options).toContain('write');
 
-    for (const inputName of ['sync-release', 'open-next-cut', 'base-branch', 'github-token']) {
+    for (const inputName of [
+      'sync-release',
+      'open-next-cut',
+      'base-branch',
+      'github-token',
+      'cohort',
+    ]) {
       expect(
         postMerge.inputs?.[inputName],
         `post-merge-release/action.yml input ${inputName}`,
       ).toBeDefined();
     }
+    expect(root.inputs?.cohort).toBeDefined();
+    expect(root.outputs?.cohort).toBeDefined();
+    expect(postMerge.outputs?.cohort).toBeDefined();
+    expect(postMerge.outputs?.tags).toBeDefined();
 
     for (const inputName of ['refresh', 'from']) {
       expect(

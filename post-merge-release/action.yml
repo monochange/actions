@@ -14,6 +14,10 @@ inputs:
     description: 'Git ref used for release-record, tag-release, publish-release, and opt-in publish-packages. Non-HEAD refs are passed as --from-ref to publish-release and --from to publish-packages; with package publishing enabled the action verifies CLI flag support and a checkout matching ref before tagging or publishing.'
     required: false
     default: 'HEAD'
+  cohort:
+    description: 'Optional release cohort filter (a lowercase named cohort id or `default`). Leave empty to process any release record; when set, skip tagging and publishing unless the inspected release record cohort matches. Older records without a cohort report `default`; malformed or reserved values fail before side effects.'
+    required: false
+    default: ''
   target-branch:
     description: 'Deprecated and ignored. monochange release-record and tag-release do not accept a target branch. Setting this input emits a warning.'
     required: false
@@ -71,6 +75,10 @@ inputs:
 outputs:
   result:
     description: 'success, skipped, dry-run, or failed.'
+  cohort:
+    description: 'Inspected release cohort, or `default` when the record omits one. Empty on skipped, dry-run, and failed runs so downstream deployment jobs can gate on result == success.'
+  tags:
+    description: 'JSON map of tagged release target ids to tag names from the inspected release record. Untagged targets are omitted; empty object on skipped, dry-run, and failed runs.'
   tagged:
     description: 'Whether tags were created.'
   release-published:
