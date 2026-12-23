@@ -630,19 +630,6 @@ describe('runPostMergeRelease', () => {
     expect(mockExec).toHaveBeenCalledTimes(1);
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'skipped');
     expect(mockCore.setOutput).toHaveBeenCalledWith('tagged', 'false');
-
-    vi.clearAllMocks();
-    mockCore.getInput.mockReturnValue('');
-    mockResolve.mockResolvedValue({
-      command: 'monochange',
-      source: 'existing-monochange',
-      version: '1.0.0',
-    });
-    mockExec.mockResolvedValue('');
-    mockParse.mockReturnValue(['non-record-array']);
-
-    await runPostMergeRelease();
-    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
   });
 
   it('runs single open-sync-request and open-next-cut from clean default-branch worktrees', async () => {
@@ -816,5 +803,345 @@ describe('runPostMergeRelease', () => {
     expect(mockCore.info).toHaveBeenCalledWith(
       'open-next-cut skipped or had no pending changesets: no pending changesets',
     );
+  });
+
+  it('filters by named cohort and emits the record cohort and tagged target map', async () => {
+    mockCore.getInput.mockImplementation((name) => (name === 'cohort' ? 'web-2_api' : ''));
+    mockParse.mockReturnValue({
+      distance: 0,
+      input_ref: 'HEAD',
+      record: {
+        cohort: 'web-2_api',
+        release_targets: [
+          { id: 'web-api', release: true, tag: true, tag_name: 'web-api@1.2.3' },
+          { id: 'web-docs', release: true, tag: false },
+          { id: 'web-internal', release: false, tag: true, tag_name: 'web-internal@1.2.3' },
+          { id: '__proto__', release: true, tag: true, tag_name: '__proto__@1.2.3' },
+        ],
+      },
+      record_commit: 'def5678',
+      resolved_commit: 'abc1234',
+    });
+
+    await runPostMergeRelease();
+
+    const expectedTags = Object.fromEntries([
+      ['web-api', 'web-api@1.2.3'],
+      ['web-internal', 'web-internal@1.2.3'],
+      ['__proto__', '__proto__@1.2.3'],
+    ]);
+
+    expect(mockExec).toHaveBeenCalledWith('monochange', ['step', 'tag-release', '--from', 'HEAD']);
+    expect(mockExec).toHaveBeenCalledWith('monochange', ['step', 'publish-release']);
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', 'web-2_api');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('tags', JSON.stringify(expectedTags));
+
+    const tagsOutput = mockCore.setOutput.mock.calls.find(([name]) => name === 'tags')?.[1];
+    const parsedTags: unknown = JSON.parse(String(tagsOutput));
+
+    expect(parsedTags).toBeTypeOf('object');
+    expect(Object.hasOwn(parsedTags as object, '__proto__')).toBe(true);
+  });
+
+  it('reports default for flat records that omit cohort and includes tagged targets only', async () => {
+    mockParse.mockReturnValue({
+      release_targets: [
+        { id: 'pkg-a', release: true, tag: true, tag_name: 'pkg-a@1.0.0' },
+        { id: 'pkg-b', release: true, tag: false, tag_name: 'pkg-b@1.0.0' },
+      ],
+      version: '1.0.0',
+    });
+
+    await runPostMergeRelease();
+
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', 'default');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('tags', '{"pkg-a":"pkg-a@1.0.0"}');
+  });
+
+  it('allows an explicit default cohort filter to match older records', async () => {
+    mockCore.getInput.mockImplementation((name) => (name === 'cohort' ? 'default' : ''));
+    mockParse.mockReturnValue({
+      record: { version: '1.0.0' },
+      version: '1.0.0',
+    });
+
+    await runPostMergeRelease();
+
+    expect(mockExec).toHaveBeenCalledWith('monochange', ['step', 'tag-release', '--from', 'HEAD']);
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', 'default');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('tags', '{}');
+  });
+
+  it('skips before preflight, tagging, or publishing when the requested cohort does not match', async () => {
+    mockCore.getInput.mockImplementation((name) => {
+      if (name === 'cohort') return 'api';
+      if (name === 'ref') return 'origin/main';
+      if (name === 'publish-packages') return 'true';
+      return '';
+    });
+    mockParse.mockReturnValue({
+      record: {
+        cohort: 'web',
+        release_targets: [{ id: 'web-api', tag: true, tag_name: 'web-api@1.2.3' }],
+      },
+    });
+
+    await runPostMergeRelease();
+
+    expect(mockExec).toHaveBeenCalledTimes(1);
+    expect(mockExec).toHaveBeenCalledWith('monochange', [
+      'step',
+      'release-record',
+      '--from',
+      'origin/main',
+      '--format',
+      'json',
+    ]);
+    expect(mockExecRaw).not.toHaveBeenCalled();
+    expect(mockCore.info).toHaveBeenCalledWith(
+      'Release record cohort `web` does not match requested cohort `api`. Skipping tagging and publishing.',
+    );
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'skipped');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('tagged', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('release-published', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('packages-published', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('published', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('tags', '{}');
+  });
+
+  it('never uses the supplied cohort or a top-level wrapper cohort as record identity', async () => {
+    mockCore.getInput.mockImplementation((name) => (name === 'cohort' ? 'web' : ''));
+    mockParse.mockReturnValue({
+      cohort: 'web',
+      record: {
+        release_targets: [{ id: 'pkg-a', tag: true, tag_name: 'pkg-a@1.0.0' }],
+      },
+      version: '1.0.0',
+    });
+
+    await runPostMergeRelease();
+
+    expect(mockExec).toHaveBeenCalledTimes(1);
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'skipped');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('tags', '{}');
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('cohort', 'web');
+  });
+
+  it('skips synced records before emitting a deployable cohort or tag map', async () => {
+    mockCore.getInput.mockImplementation((name) => (name === 'cohort' ? 'web' : ''));
+    mockParse.mockReturnValue({
+      distance: 0,
+      input_ref: 'HEAD',
+      record: {
+        cohort: 'web',
+        release_targets: [{ id: 'pkg-a', tag: true, tag_name: 'pkg-a@1.0.0' }],
+        synced_from_commit: 'def5678',
+      },
+    });
+
+    await runPostMergeRelease();
+
+    expect(mockExec).toHaveBeenCalledTimes(1);
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'skipped');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('tagged', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('tags', '{}');
+  });
+
+  it.each([
+    ['non-string cohort', { record: { cohort: 42 } }],
+    ['blank cohort', { record: { cohort: '   ' } }],
+    ['uppercase cohort', { record: { cohort: 'Web' } }],
+    ['whitespace-padded cohort', { record: { cohort: ' web ' } }],
+    ['malformed double separator', { record: { cohort: 'web--api' } }],
+    ['malformed trailing separator', { record: { cohort: 'web-' } }],
+    ['reserved default cohort', { record: { cohort: 'default' } }],
+    ['reserved all cohort', { record: { cohort: 'all' } }],
+    ['reserved release cohort', { record: { cohort: 'release' } }],
+    ['malformed flat cohort', { cohort: 'web api' }],
+    ['non-object wrapper record', { record: null }],
+    ['array wrapper record', { record: [] }],
+    [
+      'non-boolean target tag',
+      {
+        record: {
+          cohort: 'web',
+          release_targets: [{ id: 'pkg-a', tag: 'yes', tag_name: 'pkg-a@1.0.0' }],
+        },
+      },
+    ],
+    [
+      'tagged target without tag name',
+      {
+        record: {
+          cohort: 'web',
+          release_targets: [{ id: 'pkg-a', tag: true, tag_name: '  ' }],
+        },
+      },
+    ],
+  ])(
+    'rejects malformed release record cohort metadata (%s) before side effects',
+    async (_label, value) => {
+      mockCore.getInput.mockImplementation((name) => (name === 'cohort' ? 'web' : ''));
+      mockParse.mockReturnValue(value);
+
+      await expect(runPostMergeRelease()).rejects.toThrow('Malformed release record');
+
+      expect(mockExec).toHaveBeenCalledTimes(1);
+      expect(mockExec).not.toHaveBeenCalledWith(
+        'monochange',
+        expect.arrayContaining(['tag-release']),
+      );
+      expect(mockExec).not.toHaveBeenCalledWith(
+        'monochange',
+        expect.arrayContaining(['publish-release']),
+      );
+      expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+      expect(mockCore.setOutput).toHaveBeenCalledWith('tags', '{}');
+      expect(mockCore.setOutput).not.toHaveBeenCalledWith('tagged', 'true');
+    },
+  );
+
+  it.each([
+    ['array record', ['non-record-array']],
+    ['string record', 'not-a-record'],
+    ['number record', 42],
+    ['zero record', 0],
+    ['boolean record', false],
+    ['empty string record', ''],
+  ])('rejects non-object release record (%s) before side effects', async (_label, value) => {
+    mockParse.mockReturnValue(value);
+
+    await expect(runPostMergeRelease()).rejects.toThrow(
+      'Malformed release record: expected an object.',
+    );
+
+    expect(mockExec).toHaveBeenCalledTimes(1);
+    expect(mockExec).not.toHaveBeenCalledWith(
+      'monochange',
+      expect.arrayContaining(['tag-release']),
+    );
+    expect(mockExec).not.toHaveBeenCalledWith(
+      'monochange',
+      expect.arrayContaining(['publish-release']),
+    );
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('tags', '{}');
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('tagged', 'true');
+  });
+
+  it.each(['Web', ' web ', ' ', 'web--api', '-web', 'web-', 'all', 'release', 'web api'])(
+    'rejects malformed cohort filter %j before any CLI command',
+    async (value) => {
+      mockCore.getInput.mockImplementation((name) => (name === 'cohort' ? value : ''));
+
+      await expect(runPostMergeRelease()).rejects.toThrow('Malformed `cohort` input');
+
+      expect(mockResolve).not.toHaveBeenCalled();
+      expect(mockExec).not.toHaveBeenCalled();
+      expect(mockExecRaw).not.toHaveBeenCalled();
+      expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+      expect(mockCore.setOutput).toHaveBeenCalledWith('tags', '{}');
+    },
+  );
+
+  it('validates malformed release metadata before non-HEAD package preflight', async () => {
+    mockCore.getInput.mockImplementation((name) => {
+      if (name === 'cohort') return 'web';
+      if (name === 'ref') return 'origin/main';
+      if (name === 'publish-packages') return 'true';
+      return '';
+    });
+    mockParse.mockReturnValue({
+      record: {
+        cohort: 'web',
+        release_targets: [{ id: 'pkg-a', tag: true, tag_name: '' }],
+      },
+    });
+
+    await expect(runPostMergeRelease()).rejects.toThrow('Malformed release record');
+
+    expect(mockExecRaw).not.toHaveBeenCalled();
+    expect(mockExec).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not emit a deployable cohort during dry-run with a cohort filter', async () => {
+    mockCore.getInput.mockImplementation((name) => {
+      if (name === 'dry-run') return 'true';
+      if (name === 'cohort') return 'web';
+      return '';
+    });
+
+    await runPostMergeRelease();
+
+    expect(mockExec).not.toHaveBeenCalled();
+    expect(mockExecRaw).not.toHaveBeenCalled();
+    expect(mockCore.info).toHaveBeenCalledWith(
+      'Dry-run: would skip unless the release record cohort matches `web`',
+    );
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'dry-run');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('tags', '{}');
+  });
+
+  it('clears cohort and tags when publish-release fails', async () => {
+    mockCore.getInput.mockImplementation((name) => (name === 'cohort' ? 'web' : ''));
+    mockParse.mockReturnValue({
+      record: {
+        cohort: 'web',
+        release_targets: [{ id: 'pkg-a', tag: true, tag_name: 'pkg-a@1.0.0' }],
+      },
+    });
+    mockExec.mockImplementation(async (_cmd, args) => {
+      if (args[0] === 'step' && args[1] === 'publish-release') {
+        throw new Error('publish failed');
+      }
+
+      return '';
+    });
+
+    await expect(runPostMergeRelease()).rejects.toThrow('publish failed');
+
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'failed');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('release-published', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('packages-published', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('tags', '{}');
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('cohort', 'web');
+  });
+
+  it('clears cohort and tags when publish-packages fails', async () => {
+    mockCore.getInput.mockImplementation((name) => {
+      if (name === 'cohort') return 'web';
+      if (name === 'publish-packages') return 'true';
+      return '';
+    });
+    mockParse.mockReturnValue({
+      record: {
+        cohort: 'web',
+        release_targets: [{ id: 'pkg-a', tag: true, tag_name: 'pkg-a@1.0.0' }],
+      },
+    });
+    mockExec.mockImplementation(async (_cmd, args) => {
+      if (args[0] === 'step' && args[1] === 'publish-packages') {
+        throw new Error('registry rejected');
+      }
+
+      return '';
+    });
+
+    await expect(runPostMergeRelease()).rejects.toThrow('registry rejected');
+
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'failed');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('release-published', 'true');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('packages-published', 'false');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('tags', '{}');
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('cohort', 'web');
   });
 });

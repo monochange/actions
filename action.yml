@@ -136,6 +136,10 @@ inputs:
     description: 'Git ref to inspect for release-record, tag-release, and publish-readiness, or to use for publish-packages and post-merge-release (non-HEAD refs are forwarded as --from or --from-ref where supported).'
     required: false
     default: 'HEAD'
+  cohort:
+    description: 'For post-merge-release, optional release cohort filter (a lowercase named cohort id or `default`). Leave empty to process any release record; when set, skip tagging and publishing unless the inspected release record cohort matches. Malformed or reserved values fail before side effects.'
+    required: false
+    default: ''
   format:
     description: 'monochange output format for variants that support it.'
     required: false
@@ -323,7 +327,9 @@ outputs:
   has-release-record:
     description: 'Whether a monochange release record exists at the requested ref.'
   tags:
-    description: 'JSON map of release tags by package or group id.'
+    description: 'JSON map of release tags by package or group id from tag-release, or tagged release target ids to tag names from post-merge-release. Untagged targets are omitted by post-merge-release.'
+  cohort:
+    description: 'For post-merge-release, the inspected release cohort (`default` when the record omits one). Empty on skipped, dry-run, and failed runs so downstream jobs can gate on result == success.'
   tag:
     description: 'Selected release tag for a requested package or group id.'
   synced-tags:

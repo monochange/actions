@@ -18,6 +18,7 @@ import {
 export interface PostMergeReleaseInputs {
   setupMonochange: string;
   ref: string;
+  cohort: string;
   targetBranch: string;
   baseBranch: string;
   githubToken: string;
@@ -31,6 +32,7 @@ export interface PostMergeReleaseInputs {
 function readInputs(): PostMergeReleaseInputs {
   return {
     baseBranch: core.getInput('base-branch').trim(),
+    cohort: core.getInput('cohort'),
     debug: getBoolean('debug'),
     dryRun: getBoolean('dry-run'),
     githubToken: core.getInput('github-token').trim(),
@@ -67,6 +69,118 @@ function hasSyncedFromCommit(record: unknown): boolean {
   }
 
   return false;
+}
+
+const DEFAULT_COHORT = 'default';
+const COHORT_ID_PATTERN = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
+const RESERVED_COHORTS = new Set(['default', 'all', 'release']);
+
+function setEmptyReleaseOutputs(): void {
+  core.setOutput('cohort', '');
+  core.setOutput('tags', '{}');
+}
+
+function setNonPublishingOutputs(result: 'skipped' | 'dry-run'): void {
+  core.setOutput('result', result);
+  core.setOutput('tagged', 'false');
+  core.setOutput('release-published', 'false');
+  core.setOutput('packages-published', 'false');
+  core.setOutput('published', 'false');
+  setEmptyReleaseOutputs();
+}
+
+function parseCohortFilter(cohort: string): string | undefined {
+  if (cohort === '') {
+    return undefined;
+  }
+
+  if (cohort === DEFAULT_COHORT) {
+    return cohort;
+  }
+
+  if (!COHORT_ID_PATTERN.test(cohort) || RESERVED_COHORTS.has(cohort)) {
+    throw new Error('Malformed `cohort` input: expected a lowercase named cohort id or `default`.');
+  }
+
+  return cohort;
+}
+
+function unwrapReleaseRecord(record: unknown): Record<string, unknown> {
+  if (!isRecord(record)) {
+    throw new Error('Malformed release record: expected an object.');
+  }
+
+  if (!Object.hasOwn(record, 'record')) {
+    return record;
+  }
+
+  if (!isRecord(record.record)) {
+    throw new Error('Malformed release record: expected `record` to be an object.');
+  }
+
+  return record.record;
+}
+
+function readRecordCohort(recordBody: Record<string, unknown>): string {
+  if (!Object.hasOwn(recordBody, 'cohort')) {
+    return DEFAULT_COHORT;
+  }
+
+  const cohort: unknown = recordBody.cohort;
+
+  if (
+    typeof cohort !== 'string' ||
+    !COHORT_ID_PATTERN.test(cohort) ||
+    RESERVED_COHORTS.has(cohort)
+  ) {
+    throw new Error(
+      'Malformed release record: `cohort` must be a lowercase named cohort id and cannot be reserved (`default`, `all`, or `release`).',
+    );
+  }
+
+  return cohort;
+}
+
+function readTagMap(recordBody: Record<string, unknown>): Record<string, string> {
+  if (!Object.hasOwn(recordBody, 'release_targets')) {
+    return {};
+  }
+
+  const targets: unknown = recordBody.release_targets;
+
+  if (!Array.isArray(targets)) {
+    throw new Error('Malformed release record: `release_targets` must be an array.');
+  }
+
+  const entries: [string, string][] = [];
+
+  for (const target of targets) {
+    if (!isRecord(target)) {
+      throw new Error('Malformed release record: each release target must be an object.');
+    }
+
+    if (typeof target.tag !== 'boolean') {
+      throw new Error('Malformed release record: release target `tag` must be a boolean.');
+    }
+
+    if (target.tag) {
+      if (typeof target.id !== 'string' || target.id.trim() === '') {
+        throw new Error(
+          'Malformed release record: tagged release target `id` must be a non-empty string.',
+        );
+      }
+
+      if (typeof target.tag_name !== 'string' || target.tag_name.trim() === '') {
+        throw new Error(
+          'Malformed release record: tagged release target `tag_name` must be a non-empty string.',
+        );
+      }
+
+      entries.push([target.id, target.tag_name]);
+    }
+  }
+
+  return Object.fromEntries(entries);
 }
 
 function buildCliEnv(githubToken: string): Record<string, string> | undefined {
@@ -159,6 +273,15 @@ async function withDefaultBranchWorktree<T>(
 
 export async function runPostMergeRelease(): Promise<void> {
   const inputs = readInputs();
+  let cohortFilter: string | undefined;
+
+  try {
+    cohortFilter = parseCohortFilter(inputs.cohort);
+  } catch (error) {
+    setEmptyReleaseOutputs();
+    throw error;
+  }
+
   const publishPackagesInputs = readPublishPackagesInputs();
   const publishPackagesArgs = buildPublishPackagesArgs(publishPackagesInputs, inputs.ref);
 
@@ -187,6 +310,10 @@ export async function runPostMergeRelease(): Promise<void> {
     core.info(`Dry-run: would run \`${monochange.command} ${tagArgs.join(' ')}\``);
     core.info(`Dry-run: would run \`${monochange.command} ${publishReleaseArgs.join(' ')}\``);
 
+    if (cohortFilter) {
+      core.info(`Dry-run: would skip unless the release record cohort matches \`${cohortFilter}\``);
+    }
+
     if (inputs.publishPackages) {
       core.info(`Dry-run: would run \`${monochange.command} ${publishPackagesArgs.join(' ')}\``);
     }
@@ -203,11 +330,7 @@ export async function runPostMergeRelease(): Promise<void> {
       );
     }
 
-    core.setOutput('result', 'dry-run');
-    core.setOutput('tagged', 'false');
-    core.setOutput('release-published', 'false');
-    core.setOutput('packages-published', 'false');
-    core.setOutput('published', 'false');
+    setNonPublishingOutputs('dry-run');
 
     return;
   }
@@ -235,26 +358,47 @@ export async function runPostMergeRelease(): Promise<void> {
   const recordStdout = await runCli(recordArgs);
   const record = parseMixedOutput(recordStdout);
 
-  if (!record) {
+  if (record === undefined || record === null) {
     core.info('No release record found for the given ref. Skipping.');
-    core.setOutput('result', 'skipped');
-    core.setOutput('tagged', 'false');
-    core.setOutput('release-published', 'false');
-    core.setOutput('packages-published', 'false');
-    core.setOutput('published', 'false');
+    setNonPublishingOutputs('skipped');
 
     return;
   }
 
   if (hasSyncedFromCommit(record)) {
     core.info('Release record is a synced bookkeeping commit. Skipping duplicate tagging/publish.');
-    core.setOutput('result', 'skipped');
-    core.setOutput('tagged', 'false');
-    core.setOutput('release-published', 'false');
-    core.setOutput('packages-published', 'false');
-    core.setOutput('published', 'false');
+    setNonPublishingOutputs('skipped');
 
     return;
+  }
+
+  let recordBody: Record<string, unknown> = {};
+  let recordCohort = DEFAULT_COHORT;
+
+  try {
+    recordBody = unwrapReleaseRecord(record);
+    recordCohort = readRecordCohort(recordBody);
+  } catch (error) {
+    setEmptyReleaseOutputs();
+    throw error;
+  }
+
+  if (cohortFilter && cohortFilter !== recordCohort) {
+    core.info(
+      `Release record cohort \`${recordCohort}\` does not match requested cohort \`${cohortFilter}\`. Skipping tagging and publishing.`,
+    );
+    setNonPublishingOutputs('skipped');
+
+    return;
+  }
+
+  let tagMap: Record<string, string> = {};
+
+  try {
+    tagMap = readTagMap(recordBody);
+  } catch (error) {
+    setEmptyReleaseOutputs();
+    throw error;
   }
 
   // 2. Preflight explicit package refs before any tagging or provider publish.
@@ -284,6 +428,7 @@ export async function runPostMergeRelease(): Promise<void> {
     core.setOutput('release-published', 'false');
     core.setOutput('packages-published', 'false');
     core.setOutput('published', 'false');
+    setEmptyReleaseOutputs();
     core.setOutput('json', JSON.stringify(record));
     core.setOutput('result', 'failed');
 
@@ -301,6 +446,7 @@ export async function runPostMergeRelease(): Promise<void> {
       const message = error instanceof Error ? error.message : String(error);
       core.warning(`publish-packages failed: ${message}`);
       core.setOutput('packages-published', 'false');
+      setEmptyReleaseOutputs();
       core.setOutput('json', JSON.stringify(record));
       core.setOutput('result', 'failed');
 
@@ -347,6 +493,8 @@ export async function runPostMergeRelease(): Promise<void> {
   }
 
   core.setOutput('result', 'success');
+  core.setOutput('cohort', recordCohort);
+  core.setOutput('tags', JSON.stringify(tagMap));
   core.setOutput('json', JSON.stringify(record));
   core.info('post-merge-release completed successfully');
 }
