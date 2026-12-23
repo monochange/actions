@@ -796,6 +796,21 @@ Open a release pull request with the current changeset state.
     github-token: ${{ secrets.GITHUB_TOKEN }}
 ```
 
+Pass optional `cohort` (a lowercase named cohort id or `default`, with `all` and `release` reserved) to select one prepared release cohort. `release-pr` validates the trimmed selector and forwards it as `--cohort <id>` to `monochange step open-release-request` including in dry-run previews. On success the action emits `cohort` from the explicit selector or the authoritative CLI response. A conflicting CLI response fails the action. Dry-run and failed runs emit an empty `cohort` output. Omitting `cohort` preserves the existing command arguments and outputs. Cohort selection requires a cohort-capable monochange CLI that accepts `step open-release-request --cohort`. The action's pinned 0.26.0 CLI does not.
+
+`setup-monochange` defaults to `true`, which first uses any `monochange` found on `PATH` and otherwise downloads the pinned CLI with no capability detection. Prepare the matching `backend` cohort, then replace `REPLACE_WITH_COHORT_CAPABLE_COMMIT_SHA` with the full commit SHA of a `release-pr` commit that includes the cohort input. No published tag is assumed to include it yet. The example uses `setup-monochange: 'false'` to require a compatible CLI already installed on `PATH`.
+
+```yaml
+- id: release
+  uses: monochange/actions/release-pr@REPLACE_WITH_COHORT_CAPABLE_COMMIT_SHA
+  with:
+    github-token: ${{ secrets.GITHUB_TOKEN }}
+    setup-monochange: 'false'
+    cohort: backend # matches the prepared [cohort.backend] release
+```
+
+See the full [`release-pr` documentation](release-pr/README.md) for inputs, outputs, and an example with a matching prepared cohort.
+
 ---
 
 ## `hosted-release`

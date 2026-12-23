@@ -77,6 +77,7 @@ describe('action metadata descriptions', () => {
     expect(root.inputs?.['minimum-reviewer-permission']?.options).toContain('write');
 
     for (const inputName of [
+      'cohort',
       'refresh',
       'banner-only',
       'from',
@@ -89,6 +90,7 @@ describe('action metadata descriptions', () => {
       ).toBeDefined();
     }
     expect(releasePr.inputs?.['minimum-reviewer-permission']?.options).toContain('write');
+    expect(releasePr.outputs?.cohort).toBeDefined();
 
     for (const inputName of [
       'sync-release',

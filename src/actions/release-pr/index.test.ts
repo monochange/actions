@@ -104,7 +104,121 @@ describe('runReleasePr', () => {
     );
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
     expect(mockCore.setOutput).toHaveBeenCalledWith('release-request-number', '42');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
   });
+
+  it.each(['backend', 'default'])(
+    'forwards trimmed explicit cohort %s and emits it as the cohort output',
+    async (cohort) => {
+      mockCore.getInput.mockImplementation((name) => {
+        if (name === 'cohort') return ` ${cohort} `;
+        return '';
+      });
+
+      await runReleasePr();
+
+      expect(mockExec).toHaveBeenCalledWith(
+        'monochange',
+        ['step', 'open-release-request', '--format', 'json', '--cohort', cohort],
+        { cwd: '.' },
+      );
+      expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', cohort);
+    },
+  );
+
+  it.each(['default', 'backend'])(
+    'emits the authoritative CLI cohort %s when the selector is omitted',
+    async (cohort) => {
+      mockParse.mockReturnValue({
+        baseBranch: 'main',
+        cohort,
+        headBranch: 'monochange/release/backend',
+        number: 42,
+        url: 'https://github.com/monochange/actions/pull/42',
+      });
+
+      await runReleasePr();
+
+      expect(mockExec).toHaveBeenCalledWith(
+        'monochange',
+        ['step', 'open-release-request', '--format', 'json'],
+        { cwd: '.' },
+      );
+      expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', cohort);
+    },
+  );
+
+  it.each([undefined, null, ''])(
+    'treats absent authoritative CLI cohort %j as empty',
+    async (cohort) => {
+      mockParse.mockReturnValue({ cohort });
+
+      await runReleasePr();
+
+      expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+    },
+  );
+
+  it('accepts an authoritative CLI cohort matching the explicit selector', async () => {
+    mockCore.getInput.mockImplementation((name) => (name === 'cohort' ? 'backend' : ''));
+    mockParse.mockReturnValue({
+      cohort: 'backend',
+      headBranch: 'monochange/release/backend',
+      number: 42,
+      url: 'https://github.com/monochange/actions/pull/42',
+    });
+
+    await runReleasePr();
+
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', 'backend');
+  });
+
+  it('rejects a CLI cohort that conflicts with the explicit selector and clears cohort output', async () => {
+    mockCore.getInput.mockImplementation((name) => (name === 'cohort' ? 'backend' : ''));
+    mockParse.mockReturnValue({
+      cohort: 'web',
+      headBranch: 'monochange/release/web',
+      number: 42,
+      url: 'https://github.com/monochange/actions/pull/42',
+    });
+
+    await expect(runReleasePr()).rejects.toThrow(
+      'Conflicting cohort from monochange step open-release-request: response cohort `web` does not match requested cohort `backend`.',
+    );
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('cohort', 'backend');
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('result', 'success');
+  });
+
+  it.each([
+    ['reserved cohort', 'all'],
+    ['uppercase cohort', 'Backend'],
+    ['padded cohort', ' backend '],
+    ['non-string cohort', 42],
+  ])(
+    'rejects malformed authoritative CLI cohort metadata (%s) and clears cohort output',
+    async (_label, cohort) => {
+      mockParse.mockReturnValue({ cohort });
+
+      await expect(runReleasePr()).rejects.toThrow(
+        'Malformed `cohort` in monochange step open-release-request response',
+      );
+      expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+    },
+  );
+
+  it.each(['all', 'release', 'Web', 'web api', 'web--api'])(
+    'rejects malformed explicit cohort %j before CLI setup or execution',
+    async (cohort) => {
+      mockCore.getInput.mockImplementation((name) => (name === 'cohort' ? cohort : ''));
+
+      await expect(runReleasePr()).rejects.toThrow('Malformed `cohort` input');
+      expect(mockResolve).not.toHaveBeenCalled();
+      expect(mockExec).not.toHaveBeenCalled();
+      expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+    },
+  );
 
   it('logs debug info', async () => {
     mockCore.getInput.mockImplementation((name: string) => {
@@ -152,6 +266,7 @@ describe('runReleasePr', () => {
 
   it('outputs dry-run values without running command', async () => {
     mockCore.getInput.mockImplementation((name) => {
+      if (name === 'cohort') return ' backend ';
       if (name === 'dry-run') return 'true';
       if (name === 'github-token') return 'secret-token';
       return '';
@@ -162,7 +277,10 @@ describe('runReleasePr', () => {
     expect(mockExec).not.toHaveBeenCalled();
     expect(mockCore.setSecret).not.toHaveBeenCalled();
     expect(mockCore.exportVariable).not.toHaveBeenCalled();
+    expect(mockCore.info).toHaveBeenCalledWith(expect.stringContaining('--cohort backend'));
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'dry-run');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('cohort', 'backend');
   });
 
   it('outputs empty values when parsed is undefined', async () => {
@@ -179,10 +297,21 @@ describe('runReleasePr', () => {
     mockExec.mockRejectedValue(new Error('monochange step open-release-request failed'));
 
     await expect(runReleasePr()).rejects.toThrow('monochange step open-release-request failed');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
   });
 
-  it('forwards refresh, banner-only, and from flags', async () => {
+  it('clears cohort output when CLI execution fails with an explicit selector', async () => {
+    mockCore.getInput.mockImplementation((name) => (name === 'cohort' ? 'backend' : ''));
+    mockExec.mockRejectedValue(new Error('monochange step open-release-request failed'));
+
+    await expect(runReleasePr()).rejects.toThrow('monochange step open-release-request failed');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('cohort', 'backend');
+  });
+
+  it('forwards refresh, banner-only, from, and cohort flags', async () => {
     mockCore.getInput.mockImplementation((name) => {
+      if (name === 'cohort') return ' backend ';
       if (name === 'refresh') return 'true';
       if (name === 'banner-only') return 'true';
       if (name === 'from') return 'origin/main';
@@ -202,6 +331,8 @@ describe('runReleasePr', () => {
         '--banner-only',
         '--from',
         'origin/main',
+        '--cohort',
+        'backend',
       ],
       { cwd: '.' },
     );

@@ -1,5 +1,6 @@
 import * as core from '@actions/core';
 
+import { DEFAULT_COHORT, isValidNamedCohortId, parseCohortFilter } from '../../shared/cohort';
 import { execRequired } from '../../shared/exec';
 import * as github from '../../shared/github';
 import { isRecord, parseMixedOutput } from '../../shared/json';
@@ -23,6 +24,7 @@ export interface ReleasePrInputs {
   debug: boolean;
   refresh: boolean;
   bannerOnly: boolean;
+  cohort: string;
   from: string;
   refreshCommand: string;
   minimumReviewerPermission: MinimumPermission;
@@ -47,6 +49,7 @@ function parseMinimumPermission(raw: string): MinimumPermission {
 function readInputs(): ReleasePrInputs {
   return {
     bannerOnly: getBoolean('banner-only'),
+    cohort: core.getInput('cohort').trim(),
     debug: getBoolean('debug'),
     dryRun: getBoolean('dry-run'),
     format: core.getInput('format').trim() || 'json',
@@ -118,7 +121,17 @@ async function resolveCommentRefreshTrigger(inputs: ReleasePrInputs): Promise<bo
 }
 
 export async function runReleasePr(): Promise<void> {
+  try {
+    await runReleasePrAction();
+  } catch (error) {
+    core.setOutput('cohort', '');
+    throw error;
+  }
+}
+
+async function runReleasePrAction(): Promise<void> {
   const inputs = readInputs();
+  const cohort = parseCohortFilter(inputs.cohort);
   const refresh = await resolveCommentRefreshTrigger(inputs);
 
   if (inputs.debug) {
@@ -145,6 +158,10 @@ export async function runReleasePr(): Promise<void> {
     args.push('--from', inputs.from);
   }
 
+  if (cohort !== undefined) {
+    args.push('--cohort', cohort);
+  }
+
   if (inputs.dryRun) {
     core.info(`Dry-run: would run \`${monochange.command} ${args.join(' ')}\``);
     core.setOutput('result', 'dry-run');
@@ -153,6 +170,7 @@ export async function runReleasePr(): Promise<void> {
     core.setOutput('release-request-number', '');
     core.setOutput('release-request-url', '');
     core.setOutput('json', 'null');
+    core.setOutput('cohort', '');
 
     return;
   }
@@ -178,6 +196,13 @@ export async function runReleasePr(): Promise<void> {
   });
   const parsed = parseMixedOutput(stdout);
   const parsedRecord = isRecord(parsed) ? parsed : undefined;
+  const responseCohort = readResponseCohort(parsedRecord);
+
+  if (cohort !== undefined && responseCohort !== undefined && responseCohort !== cohort) {
+    throw new Error(
+      `Conflicting cohort from monochange step open-release-request: response cohort \`${responseCohort}\` does not match requested cohort \`${cohort}\`.`,
+    );
+  }
 
   core.setOutput('result', 'success');
   core.setOutput('json', JSON.stringify(parsedRecord ?? null));
@@ -190,6 +215,27 @@ export async function runReleasePr(): Promise<void> {
       : '',
   );
   core.setOutput('release-request-url', parsedRecord?.url ?? '');
+  core.setOutput('cohort', cohort ?? responseCohort ?? '');
 
   core.info('release-pr completed successfully');
+}
+
+function readResponseCohort(parsedRecord: Record<string, unknown> | undefined): string | undefined {
+  if (parsedRecord === undefined || !Object.hasOwn(parsedRecord, 'cohort')) {
+    return undefined;
+  }
+
+  const raw: unknown = parsedRecord.cohort;
+
+  if (raw === undefined || raw === null || raw === '') {
+    return undefined;
+  }
+
+  if (typeof raw !== 'string' || (raw !== DEFAULT_COHORT && !isValidNamedCohortId(raw))) {
+    throw new Error(
+      'Malformed `cohort` in monochange step open-release-request response: expected a lowercase named cohort id or `default`.',
+    );
+  }
+
+  return raw;
 }
