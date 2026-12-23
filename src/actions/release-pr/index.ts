@@ -1,12 +1,35 @@
 import * as core from '@actions/core';
 
 import { DEFAULT_COHORT, isValidNamedCohortId, parseCohortFilter } from '../../shared/cohort';
-import { execRequired } from '../../shared/exec';
+import { exec, execRequired, type ExecResult } from '../../shared/exec';
 import * as github from '../../shared/github';
 import { isRecord, parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
 
 type MinimumPermission = 'admin' | 'maintain' | 'push' | 'write';
+
+const ADVERTISED_LONG_OPTION_LINE =
+  /^[ \t]+(?:-[A-Za-z0-9],\s*)?(--[A-Za-z0-9][A-Za-z0-9_-]*)(?=$|[ \t=])/u;
+
+type CommentRefreshTrigger =
+  | {
+      fromComment: false;
+      refresh: boolean;
+    }
+  | {
+      fromComment: true;
+      pullRequestNumber: number;
+      refresh: true;
+    };
+
+interface CommentRefreshCapabilityOptions {
+  cohort: string | undefined;
+  command: string;
+  cwd: string;
+  pullRequestNumber: number;
+  refreshCommand: string;
+  version: string;
+}
 
 const ALLOWED_ROLES: Readonly<Record<MinimumPermission, readonly string[]>> = {
   admin: ['admin'],
@@ -69,11 +92,27 @@ function getBoolean(name: string): boolean {
   return ['true', '1', 'yes', 'on'].includes(value);
 }
 
-async function resolveCommentRefreshTrigger(inputs: ReleasePrInputs): Promise<boolean> {
+function parseAdvertisedLongOptions(helpOutput: string): ReadonlySet<string> {
+  const advertised = new Set<string>();
+
+  for (const line of helpOutput.split(/\r?\n/u)) {
+    const option = ADVERTISED_LONG_OPTION_LINE.exec(line)?.[1];
+
+    if (option !== undefined) {
+      advertised.add(option);
+    }
+  }
+
+  return advertised;
+}
+
+async function resolveCommentRefreshTrigger(
+  inputs: ReleasePrInputs,
+): Promise<CommentRefreshTrigger> {
   const context = (github as { context?: typeof github.context }).context;
 
   if (context?.eventName !== 'issue_comment') {
-    return inputs.refresh;
+    return { fromComment: false, refresh: inputs.refresh };
   }
 
   if (!context.payload.issue?.pull_request) {
@@ -117,7 +156,81 @@ async function resolveCommentRefreshTrigger(inputs: ReleasePrInputs): Promise<bo
     );
   }
 
-  return true;
+  const issueNumber: unknown = context.payload.issue.number;
+
+  if (typeof issueNumber !== 'number' || !Number.isSafeInteger(issueNumber) || issueNumber <= 0) {
+    throw new Error(
+      'This workflow was triggered by an authorized pull request comment, but GitHub context.payload.issue.number must be a positive safe integer.',
+    );
+  }
+
+  return { fromComment: true, pullRequestNumber: issueNumber, refresh: true };
+}
+
+function commentRefreshSupportError(
+  options: CommentRefreshCapabilityOptions,
+  reason: string,
+): Error {
+  const cohortSupport = options.cohort === undefined ? '' : ' and `--cohort <id>`';
+
+  return new Error(
+    `Cannot scope authorized \`${options.refreshCommand}\` refresh for pull request #${options.pullRequestNumber} with monochange ${options.version}: ${reason}. Upgrade monochange to a release that supports \`step open-release-request --refresh --pull-request <n>\`${cohortSupport}. Refusing to fall back to an unscoped refresh.`,
+  );
+}
+
+async function resolveCommentRefreshPullRequestNumber(
+  options: CommentRefreshCapabilityOptions,
+): Promise<number | undefined> {
+  let result: ExecResult;
+
+  try {
+    result = await exec(options.command, ['step', 'open-release-request', '--help'], {
+      cwd: options.cwd,
+      ignoreReturnCode: true,
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw commentRefreshSupportError(
+      options,
+      `\`step open-release-request --help\` failed: ${detail}`,
+    );
+  }
+
+  if (result.exitCode !== 0) {
+    throw commentRefreshSupportError(
+      options,
+      `\`step open-release-request --help\` exited with code ${result.exitCode}`,
+    );
+  }
+
+  const advertised = parseAdvertisedLongOptions(`${result.stdout}\n${result.stderr}`);
+  const required = ['--refresh', '--pull-request'];
+
+  if (options.cohort !== undefined) {
+    required.push('--cohort');
+  }
+
+  const missing = required.filter((option) => !advertised.has(option));
+
+  if (missing.length === 0) {
+    return options.pullRequestNumber;
+  }
+
+  if (
+    options.cohort === undefined &&
+    advertised.has('--refresh') &&
+    !advertised.has('--cohort') &&
+    !advertised.has('--pull-request')
+  ) {
+    return undefined;
+  }
+
+  const missingOptions = missing.map((option) => `\`${option}\``).join(', ');
+
+  throw commentRefreshSupportError(
+    options,
+    `\`step open-release-request --help\` does not advertise ${missingOptions}`,
+  );
 }
 
 export async function runReleasePr(): Promise<void> {
@@ -136,7 +249,7 @@ async function runReleasePrAction(): Promise<void> {
 
   if (inputs.debug) {
     core.info(
-      `release-pr inputs: ${JSON.stringify({ ...inputs, githubToken: '[redacted]', refresh }, null, 2)}`,
+      `release-pr inputs: ${JSON.stringify({ ...inputs, githubToken: '[redacted]', refresh: refresh.refresh }, null, 2)}`,
     );
   }
 
@@ -144,10 +257,25 @@ async function runReleasePrAction(): Promise<void> {
 
   core.info(`Using monochange ${monochange.version} from ${monochange.source}`);
 
+  const scopedPullRequestNumber = refresh.fromComment
+    ? await resolveCommentRefreshPullRequestNumber({
+        cohort,
+        command: monochange.command,
+        cwd: inputs.workingDirectory,
+        pullRequestNumber: refresh.pullRequestNumber,
+        refreshCommand: inputs.refreshCommand,
+        version: monochange.version,
+      })
+    : undefined;
+
   const args = ['step', 'open-release-request', '--format', inputs.format];
 
-  if (refresh) {
+  if (refresh.refresh) {
     args.push('--refresh');
+  }
+
+  if (scopedPullRequestNumber !== undefined) {
+    args.push('--pull-request', String(scopedPullRequestNumber));
   }
 
   if (inputs.bannerOnly) {
