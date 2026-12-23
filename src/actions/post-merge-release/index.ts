@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import * as core from '@actions/core';
 
+import { DEFAULT_COHORT, isValidNamedCohortId, parseCohortFilter } from '../../shared/cohort';
 import { exec, execRequired } from '../../shared/exec';
 import * as github from '../../shared/github';
 import { isRecord, parseMixedOutput } from '../../shared/json';
@@ -71,10 +72,6 @@ function hasSyncedFromCommit(record: unknown): boolean {
   return false;
 }
 
-const DEFAULT_COHORT = 'default';
-const COHORT_ID_PATTERN = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
-const RESERVED_COHORTS = new Set(['default', 'all', 'release']);
-
 function setEmptyReleaseOutputs(): void {
   core.setOutput('cohort', '');
   core.setOutput('tags', '{}');
@@ -87,22 +84,6 @@ function setNonPublishingOutputs(result: 'skipped' | 'dry-run'): void {
   core.setOutput('packages-published', 'false');
   core.setOutput('published', 'false');
   setEmptyReleaseOutputs();
-}
-
-function parseCohortFilter(cohort: string): string | undefined {
-  if (cohort === '') {
-    return undefined;
-  }
-
-  if (cohort === DEFAULT_COHORT) {
-    return cohort;
-  }
-
-  if (!COHORT_ID_PATTERN.test(cohort) || RESERVED_COHORTS.has(cohort)) {
-    throw new Error('Malformed `cohort` input: expected a lowercase named cohort id or `default`.');
-  }
-
-  return cohort;
 }
 
 function unwrapReleaseRecord(record: unknown): Record<string, unknown> {
@@ -128,11 +109,7 @@ function readRecordCohort(recordBody: Record<string, unknown>): string {
 
   const cohort: unknown = recordBody.cohort;
 
-  if (
-    typeof cohort !== 'string' ||
-    !COHORT_ID_PATTERN.test(cohort) ||
-    RESERVED_COHORTS.has(cohort)
-  ) {
+  if (!isValidNamedCohortId(cohort)) {
     throw new Error(
       'Malformed release record: `cohort` must be a lowercase named cohort id and cannot be reserved (`default`, `all`, or `release`).',
     );

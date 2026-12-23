@@ -44,6 +44,7 @@ export interface GitHubPullRequest {
   html_url: string;
   state: string;
   mergeable: boolean | null;
+  body?: string | null;
   base: {
     ref: string;
     repo: {
@@ -64,8 +65,19 @@ export interface GitHubPullRequest {
 export interface GitHubPullSummary {
   number: number;
   html_url: string;
+  state?: string;
+  body?: string | null;
+  base?: {
+    ref: string;
+    repo?: {
+      full_name: string;
+    };
+  };
   head: {
     ref: string;
+    repo?: {
+      full_name: string;
+    } | null;
   };
 }
 

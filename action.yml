@@ -137,7 +137,7 @@ inputs:
     required: false
     default: 'HEAD'
   cohort:
-    description: 'For post-merge-release, optional release cohort filter (a lowercase named cohort id or `default`). Leave empty to process any release record; when set, skip tagging and publishing unless the inspected release record cohort matches. Malformed or reserved values fail before side effects.'
+    description: 'Optional release cohort filter (a lowercase named cohort id or `default`). For merge, select and validate exactly one open release PR belonging to the cohort across all open PR pages using authoritative cohort/cut markers and exact branch-component matching (failing closed before checks, git operations, or hooks on missing, invalid, ambiguous, or mismatched metadata); leave empty to keep legacy literal prefix selection across all pages. For post-merge-release, skip tagging and publishing unless the inspected release record cohort matches. Malformed or reserved values fail before any API or CLI calls.'
     required: false
     default: ''
   format:
@@ -329,7 +329,7 @@ outputs:
   tags:
     description: 'JSON map of release tags by package or group id from tag-release, or tagged release target ids to tag names from post-merge-release. Untagged targets are omitted by post-merge-release.'
   cohort:
-    description: 'For post-merge-release, the inspected release cohort (`default` when the record omits one). Empty on skipped, dry-run, and failed runs so downstream jobs can gate on result == success.'
+    description: 'Identified release cohort (`default` or a named cohort id). For merge, set when authoritative rolling or cut metadata identifies the PR cohort (empty for unmarked legacy PRs or failed runs). For post-merge-release, the inspected release cohort (`default` when the record omits one; empty on skipped, dry-run, and failed runs so downstream jobs can gate on result == success).'
   tag:
     description: 'Selected release tag for a requested package or group id.'
   synced-tags:
