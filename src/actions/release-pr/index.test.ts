@@ -857,17 +857,21 @@ describe('runReleasePr', () => {
     expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
   });
 
-  it('does not run refresh when the help probe throws', async () => {
+  it.each([
+    ['Error', new Error('spawn failed')],
+    ['plain string', 'spawn failed'],
+  ])('does not run refresh when the help probe rejects with %s', async (_label, rejection) => {
     setCommentContext({ body: '/refresh', number: 21 });
     setInputs();
     mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
-    mockProbe.mockRejectedValue(new Error('spawn failed'));
+    mockProbe.mockRejectedValue(rejection);
 
     await expect(runReleasePr()).rejects.toThrow(
       /^Cannot scope authorized `\/refresh` refresh for pull request #21 with monochange 1\.0\.0: `step open-release-request --help` failed: spawn failed\. Upgrade monochange to a release that supports `step open-release-request --refresh --pull-request <n>`\. Refusing to fall back to an unscoped refresh\.$/,
     );
     expect(mockProbe).toHaveBeenCalledTimes(1);
     expect(mockExec).not.toHaveBeenCalled();
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
   });
 
   it('does not retry or fall back after the numbered refresh command fails', async () => {
