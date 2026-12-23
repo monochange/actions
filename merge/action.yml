@@ -28,6 +28,10 @@ inputs:
     description: 'Required prefix for the release pull request head branch.'
     required: false
     default: monochange/release/
+  cohort:
+    description: 'Optional release cohort selector (a lowercase named cohort id or `default`). Leave empty for legacy single-PR selection across all open PR pages; when set, require authoritative rolling or cut metadata and a matching branch for that cohort, failing closed on missing, invalid, ambiguous, or mismatched metadata.'
+    required: false
+    default: ''
   required-failing-check:
     description: 'Optional check name that is expected to fail before the fast-forward update.'
     required: false
@@ -84,6 +88,8 @@ outputs:
     description: 'Resolved pull request number.'
   pull-request-url:
     description: 'Resolved pull request URL.'
+  cohort:
+    description: 'Identified release cohort (`default` or a named cohort id) when authoritative PR metadata is present; empty for unmarked legacy PRs or failed runs.'
   base-sha:
     description: 'Base branch SHA before the fast-forward attempt.'
   head-sha:

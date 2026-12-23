@@ -63,6 +63,7 @@ describe('action metadata descriptions', () => {
 
   it('declares release-cut and sync inputs across standalone and root manifests', () => {
     const root = parse(readFileSync('action.yml', 'utf8')) as ActionMetadata;
+    const mergeAction = parse(readFileSync('merge/action.yml', 'utf8')) as ActionMetadata;
     const releasePr = parse(readFileSync('release-pr/action.yml', 'utf8')) as ActionMetadata;
     const postMerge = parse(
       readFileSync('post-merge-release/action.yml', 'utf8'),
@@ -103,6 +104,8 @@ describe('action metadata descriptions', () => {
     }
     expect(root.inputs?.cohort).toBeDefined();
     expect(root.outputs?.cohort).toBeDefined();
+    expect(mergeAction.inputs?.cohort).toBeDefined();
+    expect(mergeAction.outputs?.cohort).toBeDefined();
     expect(postMerge.outputs?.cohort).toBeDefined();
     expect(postMerge.outputs?.tags).toBeDefined();
 

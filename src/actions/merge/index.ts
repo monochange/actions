@@ -14,7 +14,15 @@ import {
   shouldPostComment,
   type CommentMode,
 } from './comment';
+import { parseCohortFilter } from '../../shared/cohort';
 import { getBooleanInput, getOptionalInput, parseRepository } from '../../shared/inputs';
+import {
+  extractHeadBranchSuffix,
+  listAllOpenPullRequests,
+  normalizeHeadBranchPrefix,
+  selectReleasePullRequestCandidate,
+  validatePullRequestCohort,
+} from './selection';
 
 type Octokit = ReturnType<typeof github.getOctokit>;
 type MergeMethod = 'cherry-pick' | 'fast-forward';
@@ -23,6 +31,7 @@ type PullRequest = Awaited<ReturnType<Octokit['rest']['pulls']['get']>>['data'];
 type MergeInputs = {
   allowCrossRepository: boolean;
   baseBranch: string;
+  cohort: string | undefined;
   commentMode: CommentMode;
   debug: boolean;
   dryRun: boolean;
@@ -71,6 +80,7 @@ export async function runMerge(): Promise<void> {
   const octokit = github.getOctokit(inputs.githubToken);
 
   let pullRequest: PullRequest | undefined;
+  let identifiedCohort: string | undefined;
   let checks: ActionCheck[] = [];
   let checkEvaluation: CheckEvaluation | undefined;
   let workspace: FastForwardWorkspace | undefined;
@@ -85,17 +95,20 @@ export async function runMerge(): Promise<void> {
     }
 
     pullRequest = await resolvePullRequest({
-      octokit,
-      owner,
-      repo,
-      baseBranch: inputs.baseBranch,
-      headBranchPrefix: inputs.headBranchPrefix,
-      pullRequestNumber: inputs.pullRequestNumber,
-    });
-
-    validatePullRequest({
       allowCrossRepository: inputs.allowCrossRepository,
       baseBranch: inputs.baseBranch,
+      cohort: inputs.cohort,
+      headBranchPrefix: inputs.headBranchPrefix,
+      octokit,
+      owner,
+      pullRequestNumber: inputs.pullRequestNumber,
+      repo,
+    });
+
+    identifiedCohort = validatePullRequest({
+      allowCrossRepository: inputs.allowCrossRepository,
+      baseBranch: inputs.baseBranch,
+      cohort: inputs.cohort,
       headBranchPrefix: inputs.headBranchPrefix,
       pullRequest,
     });
@@ -225,12 +238,19 @@ export async function runMerge(): Promise<void> {
       outcome = 'updated';
     } else {
       const latest = await octokit.rest.pulls.get({ owner, repo, pull_number: pullRequest.number });
-      validatePullRequest({
+      const latestCohort = validatePullRequest({
         allowCrossRepository: inputs.allowCrossRepository,
         baseBranch: inputs.baseBranch,
+        cohort: inputs.cohort,
         headBranchPrefix: inputs.headBranchPrefix,
         pullRequest: latest.data,
       });
+
+      if (latestCohort !== identifiedCohort) {
+        throw new Error(
+          'Pull request cohort metadata changed after check validation. Re-run the workflow.',
+        );
+      }
 
       if (latest.data.head.sha !== workspace.headSha) {
         throw new Error('Pull request head changed after check validation. Re-run the workflow.');
@@ -246,6 +266,7 @@ export async function runMerge(): Promise<void> {
       actor: github.context.actor,
       checkEvaluation,
       checks,
+      cohort: identifiedCohort,
       errorMessage: undefined,
       outcome,
       pullRequest,
@@ -258,6 +279,7 @@ export async function runMerge(): Promise<void> {
         : `${outcome} PR #${pullRequest.number} at ${workspace.headSha}.`,
     );
     core.setOutput('result', outcome);
+    core.setOutput('cohort', identifiedCohort ?? '');
     core.setOutput('rebased', rebased ? 'true' : 'false');
     core.setOutput('comment', serializeCommentOutput(commentBody));
 
@@ -280,12 +302,14 @@ export async function runMerge(): Promise<void> {
       actor: github.context.actor,
       checkEvaluation,
       checks,
+      cohort: identifiedCohort,
       errorMessage: message,
       outcome: 'error',
       pullRequest,
       workspace,
     });
 
+    core.setOutput('cohort', '');
     core.setOutput('comment', serializeCommentOutput(commentBody));
     core.setOutput('rebased', rebased ? 'true' : 'false');
 
@@ -320,19 +344,28 @@ function readInputs(): MergeInputs {
   const comment = getOptionalInput('comment');
   const pullRequest = getOptionalInput('pull-request');
   const requiredFailingCheck = getOptionalInput('required-failing-check');
+  let cohort: string | undefined;
+
+  try {
+    cohort = parseCohortFilter(core.getInput('cohort', { trimWhitespace: false }));
+  } catch (error) {
+    core.setOutput('cohort', '');
+    throw error;
+  }
 
   return {
     allowCrossRepository: getBooleanInput('allow-cross-repository'),
     baseBranch: core.getInput('base-branch', { required: true }).trim(),
+    cohort,
     commentMode: normalizeCommentMode(comment),
     debug: getBooleanInput('debug'),
     dryRun: getBooleanInput('dry-run'),
     githubToken: core.getInput('github-token', { required: true }).trim(),
-    headBranchPrefix: core
-      .getInput('head-branch-prefix', {
+    headBranchPrefix: normalizeHeadBranchPrefix(
+      core.getInput('head-branch-prefix', {
         required: true,
-      })
-      .trim(),
+      }),
+    ),
     postUpdateScript: getOptionalInput('post-update-script'),
     postUpdateWorkflow: getOptionalInput('post-update-workflow'),
     pullRequestNumber: parsePullRequestNumber(pullRequest),
@@ -391,14 +424,25 @@ function normalizeMinimumReviewerPermission(input: string): 'admin' | 'maintain'
 }
 
 async function resolvePullRequest(options: {
+  allowCrossRepository: boolean;
+  baseBranch: string;
+  cohort: string | undefined;
+  headBranchPrefix: string;
   octokit: Octokit;
   owner: string;
-  repo: string;
-  baseBranch: string;
-  headBranchPrefix: string;
   pullRequestNumber: number | undefined;
+  repo: string;
 }): Promise<PullRequest> {
-  const { octokit, owner, repo, baseBranch, headBranchPrefix, pullRequestNumber } = options;
+  const {
+    allowCrossRepository,
+    baseBranch,
+    cohort,
+    headBranchPrefix,
+    octokit,
+    owner,
+    pullRequestNumber,
+    repo,
+  } = options;
   const eventPullRequestNumber = resolvePullRequestNumberFromEvent();
   const requestedPullRequestNumber = pullRequestNumber ?? eventPullRequestNumber;
 
@@ -411,32 +455,20 @@ async function resolvePullRequest(options: {
     });
   }
 
-  const response = await octokit.rest.pulls.list({
+  const openPullRequests = await listAllOpenPullRequests({
+    octokit,
     owner,
     repo,
-    state: 'open',
-    base: baseBranch,
-    per_page: 100,
+    baseBranch,
   });
-  const candidates = response.data.filter((candidate) =>
-    candidate.head.ref.startsWith(headBranchPrefix),
-  );
-
-  if (candidates.length !== 1) {
-    const candidateList = candidates
-      .map((candidate) => `#${candidate.number} ${candidate.head.ref} ${candidate.html_url}`)
-      .join(', ');
-
-    throw new Error(
-      `Expected exactly one open release pull request targeting ${baseBranch}, found ${candidates.length}.${candidateList ? ` Candidates: ${candidateList}.` : ''}`,
-    );
-  }
-
-  const candidate = candidates[0];
-
-  if (!candidate) {
-    throw new Error('Expected a resolved pull request candidate.');
-  }
+  const candidate = selectReleasePullRequestCandidate({
+    allowCrossRepository,
+    baseBranch,
+    cohort,
+    headBranchPrefix,
+    pullRequests: openPullRequests,
+    repositoryFullName: `${owner}/${repo}`,
+  });
 
   return await waitForStablePullRequest({
     octokit,
@@ -492,10 +524,11 @@ async function waitForStablePullRequest(options: {
 function validatePullRequest(options: {
   allowCrossRepository: boolean;
   baseBranch: string;
+  cohort: string | undefined;
   headBranchPrefix: string;
   pullRequest: PullRequest;
-}): void {
-  const { allowCrossRepository, baseBranch, headBranchPrefix, pullRequest } = options;
+}): string | undefined {
+  const { allowCrossRepository, baseBranch, cohort, headBranchPrefix, pullRequest } = options;
 
   if (pullRequest.state !== 'open') {
     throw new Error(`Pull request #${pullRequest.number} is not open.`);
@@ -507,9 +540,11 @@ function validatePullRequest(options: {
     );
   }
 
-  if (!pullRequest.head.ref.startsWith(headBranchPrefix)) {
+  const normalizedPrefix = normalizeHeadBranchPrefix(headBranchPrefix);
+
+  if (extractHeadBranchSuffix(pullRequest.head.ref, normalizedPrefix) === undefined) {
     throw new Error(
-      `Pull request #${pullRequest.number} head branch ${pullRequest.head.ref} does not start with ${headBranchPrefix}.`,
+      `Pull request #${pullRequest.number} head branch ${pullRequest.head.ref} does not start with ${normalizedPrefix}/.`,
     );
   }
 
@@ -525,6 +560,12 @@ function validatePullRequest(options: {
   if (pullRequest.mergeable === false) {
     throw new Error(`Pull request #${pullRequest.number} is not mergeable.`);
   }
+
+  return validatePullRequestCohort({
+    cohort,
+    headBranchPrefix: normalizedPrefix,
+    pullRequest,
+  });
 }
 
 async function collectCheckRuns(options: {
@@ -1014,12 +1055,14 @@ function buildCommentBody(options: {
   actor: string;
   checkEvaluation: CheckEvaluation | undefined;
   checks: ActionCheck[];
+  cohort: string | undefined;
   errorMessage: string | undefined;
   outcome: 'updated' | 'dry-run' | 'error' | 'fast-forwarded';
   pullRequest: PullRequest | undefined;
   workspace: FastForwardWorkspace | undefined;
 }): string {
-  const { actor, checkEvaluation, checks, errorMessage, outcome, pullRequest, workspace } = options;
+  const { actor, checkEvaluation, checks, cohort, errorMessage, outcome, pullRequest, workspace } =
+    options;
   const lines = [`Triggered by @${actor}.`];
 
   if (pullRequest) {
@@ -1031,6 +1074,10 @@ function buildCommentBody(options: {
     lines.push(
       `Head branch: \`${pullRequest.head.ref}\` (${workspace?.headSha ?? pullRequest.head.sha})`,
     );
+
+    if (cohort) {
+      lines.push(`Cohort: \`${cohort}\``);
+    }
   }
 
   if (checkEvaluation) {

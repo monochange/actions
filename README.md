@@ -322,16 +322,29 @@ The action resolves the pull request in this order:
 
 1. `pull-request` input, if provided
 2. the current GitHub event payload, if the workflow runs in a PR or PR-comment context
-3. auto-detection of a single open PR targeting `base-branch` whose head branch starts with `head-branch-prefix`
+3. auto-detection across **all** open PR pages targeting `base-branch` whose head branch matches the exact `head-branch-prefix` path component (and optional `cohort`)
 
 This makes the action work well for:
 
 - `workflow_dispatch`
 - `pull_request`
 - `issue_comment`
-- automation that expects exactly one open release PR
+- automation that expects exactly one open release PR (overall or per cohort)
 
-If auto-detection finds zero or multiple matching PRs, the action fails rather than guessing.
+If auto-detection finds zero or multiple matching PRs across pages, the action fails rather than choosing arbitrarily.
+
+### Cohort selection and legacy behavior
+
+Pass optional `cohort` (a lowercase named cohort id matching `^[a-z0-9]+(?:[-_][a-z0-9]+)*$`, or `default`; `all` and `release` are reserved) to select exactly one release PR belonging to that cohort.
+
+Selection matches only the exact `head-branch-prefix` component and authoritative monochange PR body markers (never substrings, PR titles, or labels):
+
+- **Rolling release PRs**: `<!-- monochange:cohort-meta {"cohort":"sdk"} -->` (extra fingerprint fields are allowed). Named cohorts must use branch `<prefix>/<cohort>`; the configured `default` cohort uses `"cohort": "default"` and a single-segment command-derived suffix under `<prefix>/`.
+- **Frozen cut PRs**: `<!-- monochange:cut-meta:start { ... } monochange:cut-meta:end -->` with `cut_id`, `head_branch`, `cut_base_branch`, `base_branch`, and optional named `cohort` (absent means `default`). Named cuts must use `<prefix>/<cohort>/<cut_id>`, default cuts must use `<prefix>/<cut_id>`, and the marker's `head_branch` and `cut_base_branch` must match the actual PR.
+
+When `cohort` is set, explicit `pull-request` and event-derived PRs must also satisfy the selector, and the action re-verifies the current fetched PR before checks, hooks, or git operations (and again before the final fast-forward push). Missing, malformed, conflicting, or branch-mismatched metadata fails closed with no side effects.
+
+When `cohort` is omitted, legacy selection is preserved across all open PR pages: unmarked legacy release PRs continue to work and emit an empty `cohort` output, while PRs with valid authoritative markers expose their identified `cohort` output (`default` or the named cohort id).
 
 ---
 
@@ -412,41 +425,43 @@ with:
 
 ### Shared merge inputs
 
-| Input                         | Required | Default                           | Description                                                                                                                                                                   |
-| ----------------------------- | -------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `github-token`                | no       | `${{ github.token }}`             | Token used for GitHub API calls and the final git push.                                                                                                                       |
-| `repository`                  | no       | `${{ github.repository }}`        | Target repository in `owner/repo` format.                                                                                                                                     |
-| `pull-request`                | no       | empty                             | Explicit PR number. Must be a positive integer when provided.                                                                                                                 |
-| `base-branch`                 | no       | `main`                            | Expected base branch for the release PR.                                                                                                                                      |
-| `head-branch-prefix`          | no       | `monochange/release/`             | Required prefix for the release PR head branch.                                                                                                                               |
-| `merge-method`                | no       | `fast-forward`                    | Use `fast-forward` to preserve the checked PR head. For divergent branches, `cherry-pick` replays commits with `-x` onto the base and updates the PR branch for fresh checks. |
-| `required-failing-check`      | no       | `release-pr-manual-merge-blocker` | Name of the intentionally failing blocker check. Pass an empty string to disable this special rule.                                                                           |
-| `allow-cross-repository`      | no       | `'false'`                         | Whether pull requests from forks are allowed.                                                                                                                                 |
-| `require-green-checks`        | no       | `'true'`                          | Whether all checks must be complete and successful apart from the configured blocker check.                                                                                   |
-| `minimum-reviewer-permission` | no       | `admin`                           | Minimum repository role required to trigger the merge. `admin` (default), `maintain`, or `push` (insecure). Strongly recommended for comment-triggered workflows.             |
-| `comment`                     | no       | `on-error`                        | Whether to post a pull request comment: `always`, `never`, or `on-error`.                                                                                                     |
-| `dry-run`                     | no       | `'false'`                         | Validate without updating either branch or running post-update hooks.                                                                                                         |
-| `update-branch-on-failure`    | no       | `'false'`                         | When true, rebase a divergent PR head onto the base, push it with a lease, and stop for fresh checks before a later merge run.                                                |
-| `post-update-script`          | no       | empty                             | Optional command after a rebase and PR branch push. Runs in the temp workspace; the action then stops for fresh checks.                                                       |
-| `post-update-workflow`        | no       | empty                             | Optional workflow file path to dispatch via `workflow_dispatch` after a successful rebase and force-push. Requires `actions: write` permission.                               |
-| `trigger-command`             | no       | `/merge`                          | Slash command that triggers this action when posted as a pull request comment. Only validated when the workflow runs from an issue_comment event.                             |
-| `debug`                       | no       | `'false'`                         | Emit extra debug logging.                                                                                                                                                     |
+| Input                         | Required | Default                           | Description                                                                                                                                                                                                        |
+| ----------------------------- | -------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `github-token`                | no       | `${{ github.token }}`             | Token used for GitHub API calls and the final git push.                                                                                                                                                            |
+| `repository`                  | no       | `${{ github.repository }}`        | Target repository in `owner/repo` format.                                                                                                                                                                          |
+| `pull-request`                | no       | empty                             | Explicit PR number. Must be a positive integer when provided.                                                                                                                                                      |
+| `base-branch`                 | no       | `main`                            | Expected base branch for the release PR.                                                                                                                                                                           |
+| `head-branch-prefix`          | no       | `monochange/release/`             | Required prefix component for the release PR head branch.                                                                                                                                                          |
+| `cohort`                      | no       | empty                             | Optional release cohort selector (a lowercase named cohort id or `default`). Leave empty for legacy single-PR selection across all pages; when set, fail closed unless authoritative PR metadata and branch match. |
+| `merge-method`                | no       | `fast-forward`                    | Use `fast-forward` to preserve the checked PR head. For divergent branches, `cherry-pick` replays commits with `-x` onto the base and updates the PR branch for fresh checks.                                      |
+| `required-failing-check`      | no       | `release-pr-manual-merge-blocker` | Name of the intentionally failing blocker check. Pass an empty string to disable this special rule.                                                                                                                |
+| `allow-cross-repository`      | no       | `'false'`                         | Whether pull requests from forks are allowed.                                                                                                                                                                      |
+| `require-green-checks`        | no       | `'true'`                          | Whether all checks must be complete and successful apart from the configured blocker check.                                                                                                                        |
+| `minimum-reviewer-permission` | no       | `admin`                           | Minimum repository role required to trigger the merge. `admin` (default), `maintain`, or `push` (insecure). Strongly recommended for comment-triggered workflows.                                                  |
+| `comment`                     | no       | `on-error`                        | Whether to post a pull request comment: `always`, `never`, or `on-error`.                                                                                                                                          |
+| `dry-run`                     | no       | `'false'`                         | Validate without updating either branch or running post-update hooks.                                                                                                                                              |
+| `update-branch-on-failure`    | no       | `'false'`                         | When true, rebase a divergent PR head onto the base, push it with a lease, and stop for fresh checks before a later merge run.                                                                                     |
+| `post-update-script`          | no       | empty                             | Optional command after a rebase and PR branch push. Runs in the temp workspace; the action then stops for fresh checks.                                                                                            |
+| `post-update-workflow`        | no       | empty                             | Optional workflow file path to dispatch via `workflow_dispatch` after a successful rebase and force-push. Requires `actions: write` permission.                                                                    |
+| `trigger-command`             | no       | `/merge`                          | Slash command that triggers this action when posted as a pull request comment. Only validated when the workflow runs from an issue_comment event.                                                                  |
+| `debug`                       | no       | `'false'`                         | Emit extra debug logging.                                                                                                                                                                                          |
 
 ---
 
 ## Outputs
 
-| Output                | Description                                                                                                             |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `result`              | Successful result: `fast-forwarded`, `updated` (PR branch prepared; fresh checks and another run needed), or `dry-run`. |
-| `merged`              | `'true'` when the base branch was updated, otherwise `'false'`.                                                         |
-| `rebased`             | `'true'` when this run rebased and pushed the PR branch; the base remains unchanged.                                    |
-| `pull-request-number` | Resolved PR number.                                                                                                     |
-| `pull-request-url`    | Resolved PR URL.                                                                                                        |
-| `base-sha`            | Base branch SHA before validation/push.                                                                                 |
-| `head-sha`            | Checked head SHA, or the newly prepared PR head when `result` is `updated`.                                             |
-| `fast-forward-sha`    | The SHA pushed to the base branch, or the candidate SHA reported during dry-run mode. Kept for compatibility.           |
-| `comment`             | JSON string with a `body` field containing the summary comment text.                                                    |
+| Output                | Description                                                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `result`              | Successful result: `fast-forwarded`, `updated` (PR branch prepared; fresh checks and another run needed), or `dry-run`.                           |
+| `merged`              | `'true'` when the base branch was updated, otherwise `'false'`.                                                                                   |
+| `rebased`             | `'true'` when this run rebased and pushed the PR branch; the base remains unchanged.                                                              |
+| `pull-request-number` | Resolved PR number.                                                                                                                               |
+| `pull-request-url`    | Resolved PR URL.                                                                                                                                  |
+| `cohort`              | Identified release cohort (`default` or named cohort id) when authoritative PR metadata is present; empty for unmarked legacy PRs or failed runs. |
+| `base-sha`            | Base branch SHA before validation/push.                                                                                                           |
+| `head-sha`            | Checked head SHA, or the newly prepared PR head when `result` is `updated`.                                                                       |
+| `fast-forward-sha`    | The SHA pushed to the base branch, or the candidate SHA reported during dry-run mode. Kept for compatibility.                                     |
+| `comment`             | JSON string with a `body` field containing the summary comment text.                                                                              |
 
 Check policy and actor permission are enforced before creating the temporary git workspace. Dry-run reports the current head and whether it can fast-forward, including when the branches diverge, without rebasing, pushing, running a script, or dispatching a workflow.
 
@@ -482,6 +497,15 @@ Use a token that triggers your PR workflows, such as a GitHub App token. Pushes 
 ---
 
 ## Common usage patterns
+
+### Auto-detect the only open release PR for a cohort
+
+```yaml
+- uses: monochange/actions/merge@v0.4.0
+  with:
+    github-token: ${{ secrets.RELEASE_PR_MERGE_TOKEN }}
+    cohort: sdk
+```
 
 ### Auto-detect the only open release PR
 
