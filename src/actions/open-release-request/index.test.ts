@@ -17,7 +17,10 @@ const mockCore = vi.mocked(core);
 const mockExec = vi.mocked(execRequired);
 const mockResolve = vi.mocked(resolveMonochange);
 
-/** What a real monochange CLI printed for `step open-release-request --format json`. */
+/**
+ * What a real monochange CLI printed for `step open-release-request --format json`.
+ * The `handwritten-` files follow the contract of a CLI that doesn't exist yet.
+ */
 function cliOutput(name: string): string {
   return readFileSync(
     new URL(`../../shared/fixtures/open-release-request/${name}.json`, import.meta.url),
@@ -57,6 +60,17 @@ describe('runOpenReleaseRequest', () => {
       'release-request-number': '',
       'release-request-url': '',
       result: 'success',
+    });
+  });
+
+  it('reads the pull request that a newer CLI just opened', async () => {
+    mockExec.mockResolvedValue(cliOutput('handwritten-new-request'));
+
+    await runOpenReleaseRequest();
+
+    expect(outputs()).toMatchObject({
+      'release-request-number': '42',
+      'release-request-url': 'https://github.com/acme/cohorts/pull/42',
     });
   });
 

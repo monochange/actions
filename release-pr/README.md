@@ -62,8 +62,8 @@ If capability cannot be confirmed or required options are missing, the action fa
 | `result`                 | `success`, `skipped` when there is nothing to release or a merged cut has no tag yet, `dry-run`, or `failed`                                 |
 | `head-branch`            | Release PR head branch                                                                                                                       |
 | `base-branch`            | Release PR base branch                                                                                                                       |
-| `release-request-number` | PR number. Only set for a frozen cut that was already open, because monochange doesn't report it for a PR that it just created or updated    |
-| `release-request-url`    | PR URL. Only set when `release-request-number` is                                                                                            |
+| `release-request-number` | PR number. A CLI newer than 0.27.0 reports it for every PR, and an older one only for a frozen cut that was already open                     |
+| `release-request-url`    | PR URL. Set together with `release-request-number`                                                                                           |
 | `cohort`                 | Explicit selector or authoritative CLI response cohort. Empty when skipped, on dry-run, on failure, or on omission without a response cohort |
 | `json`                   | Full JSON metadata                                                                                                                           |
 

@@ -80,6 +80,32 @@ describe.concurrent('release-pr with the real CLI', { timeout: 60_000 }, () => {
     },
   );
 
+  it.for([
+    { inputs: {}, pullRequests: '', state: 'rolling release' },
+    { inputs: {}, pullRequests: CUT, state: 'new cut' },
+    { inputs: { refresh: 'true' }, pullRequests: CUT, state: 'refreshed cut' },
+  ])(
+    'reports the number and URL of a $state if the CLI prints them',
+    async ({ inputs, pullRequests }, { skip }) => {
+      const repository = await scratch(config(pullRequests));
+
+      if ('refresh' in inputs) {
+        await release(repository);
+      }
+
+      const result = await repository.action('release-pr', await repository.checkout(), { inputs });
+      const { release_request: request } = JSON.parse(String(result.outputs.json)) as {
+        release_request: Record<string, unknown>;
+      };
+      skip(!('number' in request), 'needs a CLI newer than 0.27.0');
+
+      expect(result.outputs).toMatchObject({
+        'release-request-number': '1',
+        'release-request-url': 'https://github.com/acme/widgets/pull/1',
+      });
+    },
+  );
+
   it('reports the pull request of a cut that is already open', async () => {
     const repository = await scratch(config(CUT));
     await release(repository);

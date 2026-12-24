@@ -48,19 +48,19 @@ function outputValue(value: unknown): string {
 /**
  * Read the outputs from the JSON of `open-release-request`.
  *
- * The CLI reports the number and URL only for a frozen cut that was already
- * open, not for a pull request that it just created or updated.
+ * Up to version 0.27.0, the CLI reports the number and URL only for a frozen cut
+ * that was already open, not for a pull request that it just created or updated.
  */
 export function readReleaseRequestOutputs(response: unknown): ReleaseRequestOutputs {
   const { active_cut_pr: activeCut, release_request: request } = isRecord(response) ? response : {};
-  const branches = isRecord(request) ? request : {};
+  const opened = isRecord(request) ? request : {};
   const cut = isRecord(request) && isRecord(activeCut) ? activeCut : {};
 
   return {
-    'base-branch': outputValue(branches.base_branch),
-    'head-branch': outputValue(branches.head_branch),
-    'release-request-number': outputValue(cut.number),
-    'release-request-url': outputValue(cut.url),
+    'base-branch': outputValue(opened.base_branch),
+    'head-branch': outputValue(opened.head_branch),
+    'release-request-number': outputValue(opened.number ?? cut.number),
+    'release-request-url': outputValue(opened.url ?? cut.url),
   };
 }
 
