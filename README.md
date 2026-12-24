@@ -24,7 +24,8 @@ Currently implemented:
 - `check` - run `monochange check`
 - `release-preview` - preview `monochange step prepare-release --dry-run`
 - `release-record` - inspect the release record at a ref
-- `open-release-request` / `release-pr` - open a release pull request
+- `release-pr` - prepare and commit a release, and open its pull request
+- `open-release-request` - open a pull request for a release that an earlier step prepared
 - `hosted-release` - create a verified release commit and pull request through monochange.dev and the monochange GitHub App
 - `tag-release` - create or report release tags from a release record
 - `publish-draft-releases` - publish the draft GitHub releases for a release with retries
@@ -788,7 +789,7 @@ Use `recommendation` for the overall proposed bump. Inspect `review-required` an
 
 ## `release-pr`
 
-Open a release pull request with the current changeset state.
+Prepare a release from the pending changesets, commit it, and create or update its pull request. An open frozen cut only gets a new status banner unless you refresh it, and nothing to release is a success with `result: skipped`. A release that an earlier step prepared in the same checkout isn't prepared again. Check out the full history with `fetch-depth: 0`.
 
 ```yaml
 - uses: monochange/actions/release-pr@v0.4.0
@@ -796,11 +797,11 @@ Open a release pull request with the current changeset state.
     github-token: ${{ secrets.GITHUB_TOKEN }}
 ```
 
-Pass optional `cohort` (a lowercase named cohort id or `default`, with `all` and `release` reserved) to select one prepared release cohort. `release-pr` validates the trimmed selector and forwards it as `--cohort <id>` to `monochange step open-release-request` including in dry-run previews. On success the action emits `cohort` from the explicit selector or the authoritative CLI response. A conflicting CLI response fails the action. Dry-run and failed runs emit an empty `cohort` output. Omitting `cohort` preserves the existing command arguments and outputs. Cohort selection requires a cohort-capable monochange CLI that accepts `step open-release-request --cohort`. Numbered comment refresh requires a CLI that accepts `step open-release-request --pull-request <n>`. The action's pinned 0.26.0 CLI predates both `--cohort` and `--pull-request`.
+Pass optional `cohort` (a lowercase named cohort id or `default`, with `all` and `release` reserved) to select the release cohort. `release-pr` validates the trimmed selector and forwards it as `--cohort <id>` to every release step including in dry-run previews. On success the action emits `cohort` from the explicit selector or the authoritative CLI response. A conflicting CLI response fails the action. Skipped, dry-run, and failed runs emit an empty `cohort` output. Cohort selection requires a cohort-capable monochange CLI that accepts `step open-release-request --cohort`. Numbered comment refresh requires a CLI that accepts `step open-release-request --pull-request <n>`. The action's pinned 0.26.0 CLI predates both `--cohort` and `--pull-request`.
 
 Authorized `/refresh` (or custom `refresh-command`) comments refresh the triggering pull request from `context.payload.issue.number`, a positive safe integer never parsed from comment text. When the resolved CLI supports `--refresh` and `--pull-request` (and `--cohort` when `cohort` is set), the action forwards `--refresh --pull-request <n>` and preserves `--cohort`; manual non-comment refreshes stay unscoped, and dry-run never runs the mutating command. Missing capability fails with upgrade advice instead of falling back to an unscoped refresh, except legacy 0.26.0-style CLIs keep the unnumbered refresh only when no explicit cohort is set. Numbered comment refresh requires an action revision that includes this behavior; older action tags and the pinned 0.26.0 CLI do not support it.
 
-`setup-monochange` defaults to `true`, which first uses any `monochange` found on `PATH` and otherwise downloads the pinned CLI with no capability detection. Prepare the matching `backend` cohort, then replace `REPLACE_WITH_COHORT_CAPABLE_COMMIT_SHA` with the full commit SHA of a `release-pr` commit that includes the cohort input. No published tag is assumed to include it yet. The example uses `setup-monochange: 'false'` to require a compatible CLI already installed on `PATH`.
+`setup-monochange` defaults to `true`, which first uses any `monochange` found on `PATH` and otherwise downloads the pinned CLI with no capability detection. Replace `REPLACE_WITH_COHORT_CAPABLE_COMMIT_SHA` with the full commit SHA of a `release-pr` commit that includes the cohort input. No published tag is assumed to include it yet. The example uses `setup-monochange: 'false'` to require a compatible CLI already installed on `PATH`.
 
 ```yaml
 - id: release
@@ -808,10 +809,10 @@ Authorized `/refresh` (or custom `refresh-command`) comments refresh the trigger
   with:
     github-token: ${{ secrets.GITHUB_TOKEN }}
     setup-monochange: 'false'
-    cohort: backend # matches the prepared [cohort.backend] release
+    cohort: backend # matches [cohort.backend] in monochange.toml
 ```
 
-See the full [`release-pr` documentation](release-pr/README.md) for inputs, outputs, and an example with a matching prepared cohort.
+See the full [`release-pr` documentation](release-pr/README.md) for inputs, outputs, and an example with a cohort.
 
 ---
 

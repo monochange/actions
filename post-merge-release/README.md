@@ -27,11 +27,17 @@ After a release PR merges, detect the release record, create tags, publish the p
 | `stream-output`    | no       | `false`               | Forward `--stream-output` to `publish-packages`                                                                                                            |
 | `output`           | no       | —                     | Forwarded to `publish-packages` as `--output`                                                                                                              |
 | `sync-release`     | no       | `false`               | Run `open-sync-request` from the default branch after publishing succeeds                                                                                  |
-| `open-next-cut`    | no       | `false`               | Open the next sticky cut PR from the default branch after publishing succeeds                                                                              |
+| `open-next-cut`    | no       | `false`               | Prepare, commit, and open the next release PR from the default branch after publishing succeeds                                                            |
 | `dry-run`          | no       | `false`               | Show without tagging or publishing                                                                                                                         |
 | `debug`            | no       | `false`               | Enable extra debug logging                                                                                                                                 |
 
 `post-merge-release` passes `ref` to `release-record` and `tag-release` as `--from`. When `ref` is not `HEAD`, it also passes `--from-ref <ref>` to `publish-release` and `--from <ref>` to `publish-packages` when `publish-packages` is enabled; `HEAD` keeps the original invocations unchanged. Before tagging or publishing with `publish-packages: true` and a non-`HEAD` ref, the action checks that the CLI exposes `publish-packages --from` and `publish-release --from-ref` in `--help` and that `git` resolves `ref` to the same commit as checkout `HEAD`. Unsupported CLIs or mismatched checkouts fail safely with upgrade/checkout guidance before any tagging or provider publishing, never falling back to `HEAD`. Missing records and synced bookkeeping records still skip before this preflight. Dry-run logs the exact non-`HEAD` commands without running preflight or mutating anything.
+
+## Opening the next cut
+
+With `open-next-cut: true`, the action runs `monochange step prepare-release`, `commit-release`, and `open-release-request` in a temporary worktree of the default branch, the same way as [`release-pr`](../release-pr/README.md). It passes the cohort of the release that it just published, and leaves out `--cohort` if the release has none and the CLI doesn't support cohorts.
+
+An open frozen cut only gets a new status banner. Nothing left to release is a success. Any other failure is a warning, not a failed run, because the release is already published. Commits use your git identity, or `github-actions[bot]` if the runner has none.
 
 ## Cohort filtering and deployment outputs
 

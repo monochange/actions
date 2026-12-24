@@ -17,6 +17,15 @@ vi.mock('../../shared/github', () => ({
   getOctokit: vi.fn(),
 }));
 
+vi.mock('node:fs/promises', () => ({
+  readFile: vi.fn().mockRejectedValue(new Error('no prepared release')),
+}));
+
+vi.mock('../../shared/cli-environment', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  defaultGitIdentity: vi.fn().mockResolvedValue({}),
+}));
+
 vi.mock('../../shared/exec', () => ({
   exec: vi.fn(),
   execRequired: vi.fn(),
@@ -79,6 +88,17 @@ const LEGACY_HELP = [
   'Notes:',
   '  - Prose mentioning --cohort or --pull-request does not advertise those options.',
 ].join('\n');
+
+/** Every monochange step that ran, in order. */
+function executedSteps(): string[] {
+  return mockExec.mock.calls.map(([, args]) => String(args[1]));
+}
+
+function helpProbes(): unknown[] {
+  return mockProbe.mock.calls.filter(([command]) => command === 'monochange');
+}
+
+const OPENED = ['prepare-release', 'commit-release', 'open-release-request'];
 
 function setCommentContext(options: {
   actor?: string;
@@ -354,6 +374,23 @@ describe('runReleasePr', () => {
     expect(mockCore.setOutput).toHaveBeenCalledWith('base-branch', '');
   });
 
+  it('skips with empty outputs when there is nothing to release', async () => {
+    mockExec.mockImplementation(async (_command, args) => {
+      throw new Error(
+        args[1] === 'prepare-release'
+          ? 'no changeset files were found in `.changeset`'
+          : '`OpenReleaseRequest` requires a previous `PrepareRelease` step',
+      );
+    });
+
+    await runReleasePr();
+
+    expect(executedSteps()).toEqual(['open-release-request', 'prepare-release']);
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'skipped');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('release-request-number', '');
+    expect(mockCore.setOutput).not.toHaveBeenCalledWith('result', 'success');
+  });
+
   it('throws when execRequired fails', async () => {
     mockExec.mockRejectedValue(new Error('monochange step open-release-request failed'));
 
@@ -512,18 +549,22 @@ describe('runReleasePr', () => {
 
     await runReleasePr();
 
-    expect(mockProbe).toHaveBeenCalledTimes(1);
+    expect(helpProbes()).toHaveLength(1);
     expect(mockProbe).toHaveBeenCalledWith(
       'monochange',
       ['step', 'open-release-request', '--help'],
       { cwd: 'packages/app', ignoreReturnCode: true },
     );
-    expect(mockExec).toHaveBeenCalledTimes(1);
-    expect(mockExec).toHaveBeenCalledWith(
-      'monochange',
-      ['step', 'open-release-request', '--format', 'json', '--refresh', '--pull-request', '7'],
-      expect.objectContaining({ cwd: 'packages/app' }),
-    );
+    expect(executedSteps()).toEqual(OPENED);
+
+    for (const step of OPENED) {
+      expect(mockExec).toHaveBeenCalledWith(
+        'monochange',
+        ['step', step, '--format', 'json', '--refresh', '--pull-request', '7'],
+        expect.objectContaining({ cwd: 'packages/app' }),
+      );
+    }
+
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
     expect(mockCore.setOutput).toHaveBeenCalledWith('release-request-number', '42');
     expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
@@ -790,8 +831,8 @@ describe('runReleasePr', () => {
 
     await runReleasePr();
 
-    expect(mockProbe).toHaveBeenCalledTimes(1);
-    expect(mockExec).toHaveBeenCalledTimes(1);
+    expect(helpProbes()).toHaveLength(1);
+    expect(executedSteps()).toEqual(OPENED);
     expect(mockExec).toHaveBeenCalledWith(
       'monochange',
       ['step', 'open-release-request', '--format', 'json', '--refresh'],
@@ -881,11 +922,11 @@ describe('runReleasePr', () => {
     mockExec.mockRejectedValue(new Error('numbered refresh failed'));
 
     await expect(runReleasePr()).rejects.toThrow('numbered refresh failed');
-    expect(mockProbe).toHaveBeenCalledTimes(1);
+    expect(helpProbes()).toHaveLength(1);
     expect(mockExec).toHaveBeenCalledTimes(1);
     expect(mockExec).toHaveBeenCalledWith(
       'monochange',
-      ['step', 'open-release-request', '--format', 'json', '--refresh', '--pull-request', '42'],
+      ['step', 'prepare-release', '--format', 'json', '--refresh', '--pull-request', '42'],
       expect.any(Object),
     );
     expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
