@@ -49,16 +49,6 @@ outputs:
     description: 'JSON output.'
   summary:
     description: 'Text summary.'
-  has-release-record:
-    description: 'Whether a release record exists.'
-  tags:
-    description: 'Release tags map.'
-  tag:
-    description: 'Selected release tag.'
-  ready:
-    description: 'Publish readiness result.'
-  output-path:
-    description: 'Output artifact path.'
 runs:
   using: node24
   main: ../dist/index.mjs

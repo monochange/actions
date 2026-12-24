@@ -61,6 +61,27 @@ describe('action metadata descriptions', () => {
     }
   });
 
+  it.each([
+    [
+      'open-release-request',
+      [
+        'base-branch',
+        'head-branch',
+        'json',
+        'release-request-number',
+        'release-request-url',
+        'result',
+      ],
+    ],
+    ['release-preview', ['json', 'result', 'summary']],
+    ['release-record', ['has-release-record', 'json', 'result', 'summary']],
+    ['tag-release', ['json', 'result', 'tag', 'tags']],
+  ])('%s declares exactly the outputs that it sets', (variant, expected) => {
+    const metadata = parse(readFileSync(join(variant, 'action.yml'), 'utf8')) as ActionMetadata;
+
+    expect(Object.keys(metadata.outputs ?? {}).toSorted()).toEqual(expected);
+  });
+
   it('declares release-cut and sync inputs across standalone and root manifests', () => {
     const root = parse(readFileSync('action.yml', 'utf8')) as ActionMetadata;
     const mergeAction = parse(readFileSync('merge/action.yml', 'utf8')) as ActionMetadata;
