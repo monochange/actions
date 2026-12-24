@@ -13,6 +13,11 @@ vi.mock('../../shared/github', () => ({
   },
 }));
 
+vi.mock('../../shared/cli-environment', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  defaultGitIdentity: vi.fn().mockResolvedValue({ GIT_AUTHOR_NAME: 'bot' }),
+}));
+
 vi.mock('../../shared/exec', () => ({
   exec: vi.fn(),
   execRequired: vi.fn(),
@@ -27,6 +32,7 @@ vi.mock('../../shared/monochange-cli', () => ({
   resolveMonochange: vi.fn(),
 }));
 
+import { defaultGitIdentity } from '../../shared/cli-environment';
 import { exec, execRequired } from '../../shared/exec';
 import { parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
@@ -669,11 +675,15 @@ describe('runPostMergeRelease', () => {
     ]);
 
     const sharedWorktreeDir = worktreeAddCalls[0]?.[1]?.[4];
+    const withIdentity = {
+      cwd: sharedWorktreeDir,
+      env: expect.objectContaining({ GIT_AUTHOR_NAME: 'bot' }),
+    };
 
     expect(mockExec).toHaveBeenCalledWith(
       'monochange',
       ['step', 'open-sync-request', '--format', 'json'],
-      { cwd: sharedWorktreeDir },
+      withIdentity,
     );
     expect(mockExec).toHaveBeenCalledWith('git', ['reset', '--hard', 'refs/remotes/origin/trunk'], {
       cwd: sharedWorktreeDir,
@@ -684,16 +694,13 @@ describe('runPostMergeRelease', () => {
       ['step', 'sync-release', '--format', 'json'],
       expect.anything(),
     );
-    expect(mockExec).toHaveBeenCalledWith(
-      'monochange',
-      ['step', 'prepare-release', '--format', 'json'],
-      { cwd: sharedWorktreeDir },
-    );
-    expect(mockExec).toHaveBeenCalledWith(
-      'monochange',
-      ['step', 'open-release-request', '--format', 'json'],
-      { cwd: sharedWorktreeDir },
-    );
+    for (const step of ['prepare-release', 'commit-release', 'open-release-request']) {
+      expect(mockExec).toHaveBeenCalledWith(
+        'monochange',
+        ['step', step, '--format', 'json'],
+        withIdentity,
+      );
+    }
 
     const worktreeRemoveCalls = mockExecRaw.mock.calls.filter(
       ([cmd, args]) => cmd === 'git' && args[0] === 'worktree' && args[1] === 'remove',
@@ -766,42 +773,79 @@ describe('runPostMergeRelease', () => {
     ]);
   });
 
-  it('swallows open-next-cut no-changeset errors and still cleans up worktree', async () => {
+  it('succeeds without a warning when the next cut has nothing to release', async () => {
     mockCore.getInput.mockImplementation((name) => (name === 'open-next-cut' ? 'true' : ''));
     mockExec.mockImplementation(async (_cmd, args) => {
-      if (args[0] === 'step' && args[1] === 'prepare-release') {
+      if (args[1] === 'prepare-release') {
         throw new Error('no markdown changesets found');
       }
+
       return '';
     });
 
     await runPostMergeRelease();
 
-    expect(mockCore.info).toHaveBeenCalledWith(
-      'open-next-cut skipped or had no pending changesets: no markdown changesets found',
+    expect(mockCore.info).toHaveBeenCalledWith('Nothing to release: no markdown changesets found');
+    expect(mockCore.warning).not.toHaveBeenCalled();
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+  });
+
+  it.each([
+    ['an error', new Error('push rejected')],
+    ['another value', 'push rejected'],
+  ])('warns when the next cut fails with %s and cleans up', async (_label, failure) => {
+    mockCore.getInput.mockImplementation((name) => (name === 'open-next-cut' ? 'true' : ''));
+    mockExec.mockImplementation(async (_cmd, args) =>
+      args[1] === 'prepare-release' ? Promise.reject(failure) : '',
+    );
+
+    await runPostMergeRelease();
+
+    expect(mockCore.warning).toHaveBeenCalledWith(
+      'open-next-cut failed after the release was published: push rejected',
     );
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+    expect(mockExecRaw).toHaveBeenCalledWith(
+      'git',
+      ['worktree', 'remove', '--force', expect.any(String)],
+      { ignoreReturnCode: true },
+    );
+  });
 
-    // Also test non-Error rejection in open-next-cut
-    vi.clearAllMocks();
+  it.each([
+    { expected: ['--cohort', 'web'], help: '', record: { cohort: 'web' } },
+    {
+      expected: ['--cohort', 'default'],
+      help: '      --cohort <COHORT>  Release cohort\n',
+      record: {},
+    },
+    { expected: [], help: '      --from <FROM>  Git ref\n', record: {} },
+  ])('opens the next cut with $expected', async ({ expected, help, record }) => {
     mockCore.getInput.mockImplementation((name) => (name === 'open-next-cut' ? 'true' : ''));
-    mockResolve.mockResolvedValue({
-      command: 'monochange',
-      source: 'existing-monochange',
-      version: '1.0.0',
-    });
-    mockParse.mockReturnValue({ version: '1.0.0' });
-    mockExecRaw.mockResolvedValue({ exitCode: 1, stderr: '', stdout: '' });
-    mockExec.mockImplementation(async (_cmd, args) => {
-      if (args[0] === 'step' && args[1] === 'prepare-release') {
-        return Promise.reject('no pending changesets');
-      }
-      return '';
-    });
+    mockParse.mockReturnValue(record);
+    mockExecRaw.mockResolvedValue({ exitCode: 0, stderr: '', stdout: help });
 
     await runPostMergeRelease();
-    expect(mockCore.info).toHaveBeenCalledWith(
-      'open-next-cut skipped or had no pending changesets: no pending changesets',
+
+    for (const step of ['prepare-release', 'commit-release', 'open-release-request']) {
+      expect(mockExec).toHaveBeenCalledWith(
+        'monochange',
+        ['step', step, '--format', 'json', ...expected],
+        expect.anything(),
+      );
+    }
+  });
+
+  it('leaves a configured git identity alone', async () => {
+    mockCore.getInput.mockImplementation((name) => (name === 'sync-release' ? 'true' : ''));
+    vi.mocked(defaultGitIdentity).mockResolvedValueOnce({});
+
+    await runPostMergeRelease();
+
+    expect(mockExec).toHaveBeenCalledWith(
+      'monochange',
+      ['step', 'open-sync-request', '--format', 'json'],
+      { cwd: expect.any(String) },
     );
   });
 

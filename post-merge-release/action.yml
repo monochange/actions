@@ -61,7 +61,7 @@ inputs:
     required: false
     default: 'false'
   open-next-cut:
-    description: 'Immediately open the next sticky cut PR from the default branch when newer changesets already wait after publishing succeeds.'
+    description: 'Prepare, commit, and open the next release PR of the published cohort from the default branch after publishing succeeds. Nothing left to release is a success, and a failure is only a warning because the release is already published.'
     required: false
     default: 'false'
   dry-run:

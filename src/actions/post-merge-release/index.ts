@@ -4,6 +4,8 @@ import { join } from 'node:path';
 
 import * as core from '@actions/core';
 
+import { cliEnvironment, defaultGitIdentity } from '../../shared/cli-environment';
+import { stepSupportsOption } from '../../shared/cli-options';
 import { DEFAULT_COHORT, isValidNamedCohortId, parseCohortFilter } from '../../shared/cohort';
 import { exec, execRequired } from '../../shared/exec';
 import * as github from '../../shared/github';
@@ -15,6 +17,11 @@ import {
   isNonHeadRef,
   preflightPublishPackagesRef,
 } from '../../shared/publish-ref';
+import {
+  openReleaseRequest,
+  releaseRequestCommands,
+  type ReleaseRequestOptions,
+} from '../../shared/release-request';
 
 export interface PostMergeReleaseInputs {
   setupMonochange: string;
@@ -160,21 +167,6 @@ function readTagMap(recordBody: Record<string, unknown>): Record<string, string>
   return Object.fromEntries(entries);
 }
 
-function buildCliEnv(githubToken: string): Record<string, string> | undefined {
-  if (!githubToken) {
-    return undefined;
-  }
-
-  return {
-    ...Object.fromEntries(
-      Object.entries(process.env).filter(
-        (entry): entry is [string, string] => entry[1] !== undefined,
-      ),
-    ),
-    GITHUB_TOKEN: githubToken,
-  };
-}
-
 function getRepositoryDefaultBranch(): string {
   const context = (github as { context?: typeof github.context }).context;
   const repository: unknown = context?.payload.repository;
@@ -248,6 +240,27 @@ async function withDefaultBranchWorktree<T>(
   }
 }
 
+function nextCutRequest(cwd: string, cohort: string | undefined): ReleaseRequestOptions {
+  return { cohort, cwd, format: 'json', from: '', refresh: false };
+}
+
+/**
+ * The cohort to cut next. A release record omits the default cohort, which a
+ * repository with cohorts must name, and an older CLI has no `--cohort` at all.
+ */
+async function resolveNextCutCohort(
+  command: string,
+  recordCohort: string,
+): Promise<string | undefined> {
+  if (recordCohort !== DEFAULT_COHORT) {
+    return recordCohort;
+  }
+
+  return (await stepSupportsOption(command, 'open-release-request', '--cohort'))
+    ? DEFAULT_COHORT
+    : undefined;
+}
+
 export async function runPostMergeRelease(): Promise<void> {
   const inputs = readInputs();
   let cohortFilter: string | undefined;
@@ -302,8 +315,11 @@ export async function runPostMergeRelease(): Promise<void> {
     }
 
     if (inputs.openNextCut) {
+      const commands = releaseRequestCommands(nextCutRequest('.', undefined))
+        .map((args) => `\`${monochange.command} ${args.join(' ')}\``)
+        .join(', ');
       core.info(
-        `Dry-run: would run \`${monochange.command} step prepare-release --format json\` and \`${monochange.command} step open-release-request --format json\` from the default branch`,
+        `Dry-run: would run ${commands} from the default branch, with the cohort of the published release`,
       );
     }
 
@@ -316,18 +332,15 @@ export async function runPostMergeRelease(): Promise<void> {
     core.setSecret(inputs.githubToken);
   }
 
-  const cliEnv = buildCliEnv(inputs.githubToken);
-  const runCli = async (args: string[], cwd?: string): Promise<string> => {
-    const options =
-      cwd || cliEnv
-        ? {
-            ...(cwd ? { cwd } : {}),
-            ...(cliEnv ? { env: cliEnv } : {}),
-          }
-        : undefined;
+  const runCli = async (
+    args: string[],
+    cwd?: string,
+    identity?: Record<string, string>,
+  ): Promise<string> => {
+    const env = cliEnvironment(inputs.githubToken, identity);
 
-    return options
-      ? execRequired(monochange.command, args, options)
+    return cwd || env
+      ? execRequired(monochange.command, args, { ...(cwd ? { cwd } : {}), ...(env ? { env } : {}) })
       : execRequired(monochange.command, args);
   };
 
@@ -445,8 +458,12 @@ export async function runPostMergeRelease(): Promise<void> {
     ]);
 
     await withDefaultBranchWorktree(defaultBranch, async (worktreeDir) => {
+      const identity = await defaultGitIdentity(worktreeDir);
+      const runInWorktree = async (args: string[]): Promise<string> =>
+        runCli(args, worktreeDir, identity);
+
       if (inputs.syncRelease) {
-        await runCli(['step', 'open-sync-request', '--format', 'json'], worktreeDir);
+        await runInWorktree(['step', 'open-sync-request', '--format', 'json']);
       }
 
       if (inputs.openNextCut) {
@@ -457,12 +474,14 @@ export async function runPostMergeRelease(): Promise<void> {
           await execRequired('git', ['clean', '-fdx'], { cwd: worktreeDir });
         }
 
+        // The release is already published, so a failed follow-up must not fail
+        // the run, but it must not pass for an empty cut either.
         try {
-          await runCli(['step', 'prepare-release', '--format', 'json'], worktreeDir);
-          await runCli(['step', 'open-release-request', '--format', 'json'], worktreeDir);
+          const cohort = await resolveNextCutCohort(monochange.command, recordCohort);
+          await openReleaseRequest(nextCutRequest(worktreeDir, cohort), runInWorktree);
         } catch (error) {
-          core.info(
-            `open-next-cut skipped or had no pending changesets: ${error instanceof Error ? error.message : String(error)}`,
+          core.warning(
+            `open-next-cut failed after the release was published: ${error instanceof Error ? error.message : String(error)}`,
           );
         }
       }

@@ -20,6 +20,8 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     coverage: {
+      // Test support for the suites that run the built action, not action code.
+      exclude: ['src/integration/**'],
       reporter: ['text', 'html', 'json', 'lcov'],
       thresholds: {
         statements: 100,

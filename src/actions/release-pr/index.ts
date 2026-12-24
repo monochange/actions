@@ -1,15 +1,15 @@
 import * as core from '@actions/core';
 
+import { cliEnvironment, defaultGitIdentity } from '../../shared/cli-environment';
+import { parseAdvertisedLongOptions } from '../../shared/cli-options';
 import { DEFAULT_COHORT, isValidNamedCohortId, parseCohortFilter } from '../../shared/cohort';
 import { exec, execRequired, type ExecResult } from '../../shared/exec';
 import * as github from '../../shared/github';
 import { isRecord, parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
+import { openReleaseRequest, releaseRequestCommands } from '../../shared/release-request';
 
 type MinimumPermission = 'admin' | 'maintain' | 'push' | 'write';
-
-const ADVERTISED_LONG_OPTION_LINE =
-  /^[ \t]+(?:-[A-Za-z0-9],\s*)?(--[A-Za-z0-9][A-Za-z0-9_-]*)(?=$|[ \t=])/u;
 
 type CommentRefreshTrigger =
   | {
@@ -90,20 +90,6 @@ function getBoolean(name: string): boolean {
   const value = core.getInput(name).trim().toLowerCase();
 
   return ['true', '1', 'yes', 'on'].includes(value);
-}
-
-function parseAdvertisedLongOptions(helpOutput: string): ReadonlySet<string> {
-  const advertised = new Set<string>();
-
-  for (const line of helpOutput.split(/\r?\n/u)) {
-    const option = ADVERTISED_LONG_OPTION_LINE.exec(line)?.[1];
-
-    if (option !== undefined) {
-      advertised.add(option);
-    }
-  }
-
-  return advertised;
 }
 
 async function resolveCommentRefreshTrigger(
@@ -268,37 +254,22 @@ async function runReleasePrAction(): Promise<void> {
       })
     : undefined;
 
-  const args = ['step', 'open-release-request', '--format', inputs.format];
-
-  if (refresh.refresh) {
-    args.push('--refresh');
-  }
-
-  if (scopedPullRequestNumber !== undefined) {
-    args.push('--pull-request', String(scopedPullRequestNumber));
-  }
-
-  if (inputs.bannerOnly) {
-    args.push('--banner-only');
-  }
-
-  if (inputs.from) {
-    args.push('--from', inputs.from);
-  }
-
-  if (cohort !== undefined) {
-    args.push('--cohort', cohort);
-  }
+  const request = {
+    bannerOnly: inputs.bannerOnly,
+    cohort,
+    cwd: inputs.workingDirectory,
+    format: inputs.format,
+    from: inputs.from,
+    pullRequestNumber: scopedPullRequestNumber,
+    refresh: refresh.refresh,
+  };
 
   if (inputs.dryRun) {
-    core.info(`Dry-run: would run \`${monochange.command} ${args.join(' ')}\``);
-    core.setOutput('result', 'dry-run');
-    core.setOutput('head-branch', '');
-    core.setOutput('base-branch', '');
-    core.setOutput('release-request-number', '');
-    core.setOutput('release-request-url', '');
-    core.setOutput('json', 'null');
-    core.setOutput('cohort', '');
+    for (const args of releaseRequestCommands(request)) {
+      core.info(`Dry-run: would run \`${monochange.command} ${args.join(' ')}\``);
+    }
+
+    setEmptyOutputs('dry-run');
 
     return;
   }
@@ -307,21 +278,18 @@ async function runReleasePrAction(): Promise<void> {
     core.setSecret(inputs.githubToken);
   }
 
-  const stdout = await execRequired(monochange.command, args, {
-    cwd: inputs.workingDirectory,
-    ...(inputs.githubToken
-      ? {
-          env: {
-            ...Object.fromEntries(
-              Object.entries(process.env).filter(
-                (entry): entry is [string, string] => entry[1] !== undefined,
-              ),
-            ),
-            GITHUB_TOKEN: inputs.githubToken,
-          },
-        }
-      : {}),
-  });
+  const env = cliEnvironment(inputs.githubToken, await defaultGitIdentity(inputs.workingDirectory));
+  const options = { cwd: inputs.workingDirectory, ...(env ? { env } : {}) };
+  const stdout = await openReleaseRequest(request, async (args) =>
+    execRequired(monochange.command, args, options),
+  );
+
+  if (stdout === undefined) {
+    setEmptyOutputs('skipped');
+
+    return;
+  }
+
   const parsed = parseMixedOutput(stdout);
   const parsedRecord = isRecord(parsed) ? parsed : undefined;
   const responseCohort = readResponseCohort(parsedRecord);
@@ -346,6 +314,16 @@ async function runReleasePrAction(): Promise<void> {
   core.setOutput('cohort', cohort ?? responseCohort ?? '');
 
   core.info('release-pr completed successfully');
+}
+
+function setEmptyOutputs(result: 'dry-run' | 'skipped'): void {
+  core.setOutput('result', result);
+  core.setOutput('head-branch', '');
+  core.setOutput('base-branch', '');
+  core.setOutput('release-request-number', '');
+  core.setOutput('release-request-url', '');
+  core.setOutput('json', 'null');
+  core.setOutput('cohort', '');
 }
 
 function readResponseCohort(parsedRecord: Record<string, unknown> | undefined): string | undefined {
