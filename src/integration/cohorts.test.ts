@@ -10,14 +10,9 @@ import {
   scratch,
   refreshComment,
 } from './scenarios';
+import type { ActionResult } from './scratch-repository';
 
-/** The pinned CLI predates cohorts and the skip for untagged cuts, so these need a newer one. */
-describe
-  .runIf(process.env.MONOCHANGE_TEST_CLI)
-  .concurrent('release cohorts with the real CLI', { timeout: 60_000 }, () => {
-    const cohorts = config(
-      '',
-      `[cohort.backend]
+const COHORTS = `[cohort.backend]
 members = ["app"]
 
 [cohort.backend.pull_requests]
@@ -25,8 +20,13 @@ strategy = "cut"
 
 [cohort.frontend]
 members = ["web"]
-`,
-    );
+`;
+
+/** The pinned CLI predates cohorts and the skip for untagged cuts, so these need a newer one. */
+describe
+  .runIf(process.env.MONOCHANGE_TEST_CLI)
+  .concurrent('release cohorts with the real CLI', { timeout: 60_000 }, () => {
+    const cohorts = config('', COHORTS);
     const both = { ...changeset('app'), ...changeset('web') };
 
     it('releases only the selected cohort', async () => {
@@ -42,6 +42,74 @@ members = ["web"]
       expect(
         await releaseCommit(repository, 'monochange/release/backend/app-v1.1.0'),
       ).toHaveProperty('record', 'true');
+    });
+
+    describe.each([
+      { command: 'the built-in steps', configuration: cohorts, inputs: {} },
+      {
+        command: 'a release command',
+        configuration: config(
+          '',
+          `[cli.release]
+steps = [
+  { type = "PrepareRelease" },
+  { type = "CommitRelease" },
+  { type = "OpenReleaseRequest" },
+]
+
+${COHORTS}`,
+        ),
+        inputs: { 'release-command': 'release' },
+      },
+    ])('hosted-release with $command', ({ configuration, inputs }) => {
+      it.each([
+        {
+          base: 'release/backend/app-v1.1.0',
+          cohort: 'backend',
+          head: 'monochange/release/backend/app-v1.1.0',
+        },
+        { base: 'main', cohort: 'frontend', head: 'monochange/release/frontend' },
+      ])('releases only the $cohort cohort', async ({ base, cohort, head }) => {
+        const repository = await scratch(configuration, both);
+        const branches = await repository.branches();
+        const run = async (more: Record<string, string>): Promise<ActionResult> =>
+          repository.action('hosted-release', await repository.checkout(), {
+            env: {
+              ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'request-token',
+              ACTIONS_ID_TOKEN_REQUEST_URL: `${repository.apiUrl}/token`,
+              MOCK_HOSTED_URL: repository.apiUrl,
+            },
+            inputs: { cohort, 'hosted-url': 'https://monochange.example', ...inputs, ...more },
+          });
+
+        const preview = await run({ 'dry-run': 'true' });
+        expect(preview.status, preview.stdout).toBe(0);
+        expect(preview.outputs).toEqual({
+          'base-branch': base,
+          'head-branch': head,
+          result: 'dry-run',
+        });
+        expect(repository.hosted).toEqual([]);
+
+        const result = await run({});
+        expect(result.status, result.stdout).toBe(0);
+        expect(result.outputs).toEqual({
+          'base-branch': base,
+          cohort,
+          'commit-sha': 'c0ffee',
+          'head-branch': head,
+          'pull-request-number': '1',
+          'pull-request-url': 'https://github.com/acme/widgets/pull/1',
+          result: 'success',
+          verified: 'true',
+        });
+        expect(repository.hosted).toEqual([
+          '/api/hosted_release_commit',
+          '/api/hosted_release_request',
+        ]);
+        expect(repository.pulls).toMatchObject([{ base, head }]);
+        expect(await repository.branches()).toEqual(branches);
+      });
     });
 
     it('fails without a cohort and skips a cohort with nothing to release', async () => {
@@ -78,6 +146,12 @@ members = ["web"]
         args: [],
         configuration: config(CUT),
         inputs: { 'hosted-url': 'https://127.0.0.1' },
+        name: 'hosted-release',
+      },
+      {
+        args: ['--cohort', 'backend'],
+        configuration: cohorts,
+        inputs: { cohort: 'backend', 'hosted-url': 'https://127.0.0.1' },
         name: 'hosted-release',
       },
     ])(

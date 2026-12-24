@@ -34,11 +34,13 @@ const RELEASE_REQUEST_JSON = JSON.stringify({
   },
 });
 
-/** What a real monochange CLI printed after it skipped a release for an untagged cut. */
-const UNTAGGED_CUT_JSON = readFileSync(
-  new URL('../../shared/fixtures/open-release-request/untagged-cut.json', import.meta.url),
-  'utf8',
-);
+/** What a real monochange CLI printed for `step open-release-request --format json`. */
+function cliOutput(name: string): string {
+  return readFileSync(
+    new URL(`../../shared/fixtures/open-release-request/${name}.json`, import.meta.url),
+    'utf8',
+  );
+}
 
 function setInputs(inputs: Record<string, string>): void {
   mockCore.getInput.mockImplementation((name: string) => inputs[name] ?? '');
@@ -136,6 +138,7 @@ describe('runHostedRelease', () => {
     });
     expect(outputs()).toEqual({
       'base-branch': 'main',
+      cohort: '',
       'commit-sha': 'release-sha',
       'head-branch': 'monochange/release/step-open-release-request',
       'pull-request-number': '42',
@@ -184,7 +187,7 @@ describe('runHostedRelease', () => {
       source: 'existing-monochange',
       version: 'monochange 0.27.0',
     });
-    mockExec.mockResolvedValue(UNTAGGED_CUT_JSON);
+    mockExec.mockResolvedValue(cliOutput('untagged-cut'));
 
     await runHostedRelease();
 
@@ -299,6 +302,71 @@ describe('runHostedRelease', () => {
       'monochange step open-release-request --backend hosted --format json --refresh --from origin/main',
     ]);
   });
+
+  it.each([
+    {
+      calls: [
+        'step prepare-release --format json --cohort backend',
+        'step open-release-request --backend hosted --dry-run --format json --cohort backend',
+        'step commit-release --commit-backend hosted --hosted-auth oidc --cohort backend',
+        'step open-release-request --backend hosted --format json --cohort backend',
+      ],
+      inputs: {},
+      name: 'the built-in steps',
+    },
+    {
+      calls: [
+        'run release --refresh --from main --cohort backend',
+        'step open-release-request --backend hosted --dry-run --format json --from main --cohort backend',
+      ],
+      inputs: { from: 'main', refresh: 'true', 'release-command': 'release' },
+      name: 'a release command',
+    },
+  ])('passes the trimmed cohort to $name and reports it', async ({ calls, inputs }) => {
+    mockResolve.mockResolvedValue({
+      command: 'monochange',
+      source: 'existing-monochange',
+      version: 'monochange 0.27.0',
+    });
+    mockExec.mockResolvedValue(cliOutput('cut-cohort'));
+    setInputs({ cohort: ' backend ', 'github-token': 'gh-token', ...inputs });
+
+    await runHostedRelease();
+
+    expect(mockExec.mock.calls.map(([, args]) => args.join(' '))).toEqual(calls);
+    expect(outputs()).toMatchObject({ cohort: 'backend', result: 'success' });
+  });
+
+  it('leaves the cohort empty on a dry-run', async () => {
+    mockExec.mockResolvedValue(cliOutput('cut-cohort'));
+    setInputs({ cohort: 'backend', 'dry-run': 'true' });
+
+    await runHostedRelease();
+
+    expect(mockExec.mock.calls.every(([, args]) => args.includes('backend'))).toBe(true);
+    expect(outputs().cohort).toBeUndefined();
+  });
+
+  it('rejects a release of another cohort before it is committed', async () => {
+    mockExec.mockResolvedValue(cliOutput('cut-cohort'));
+    setInputs({ cohort: 'web', 'github-token': 'gh-token' });
+
+    await expect(runHostedRelease()).rejects.toThrow(
+      'response cohort `backend` does not match requested cohort `web`',
+    );
+    expect(mockExec).toHaveBeenCalledTimes(2);
+    expect(outputs().cohort).toBeUndefined();
+  });
+
+  it.each(['all', 'release', 'Web', 'web--api'])(
+    'rejects malformed cohort %j before CLI setup',
+    async (cohort) => {
+      setInputs({ cohort, 'github-token': 'gh-token' });
+
+      await expect(runHostedRelease()).rejects.toThrow('Malformed `cohort` input');
+      expect(mockResolve).not.toHaveBeenCalled();
+    },
+  );
 
   it('requires monochange 0.20.0 for a repository release command', async () => {
     setInputs({ 'github-token': 'gh-token', 'release-command': 'release' });
@@ -470,6 +538,7 @@ describe('parseReleaseRequestTarget', () => {
   it('reads the release request branches and repository', () => {
     expect(parseReleaseRequestTarget(RELEASE_REQUEST_JSON)).toEqual({
       baseBranch: 'main',
+      cohort: '',
       headBranch: 'monochange/release/step-open-release-request',
       owner: 'acme',
       repo: 'widgets',

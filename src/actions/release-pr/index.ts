@@ -2,7 +2,7 @@ import * as core from '@actions/core';
 
 import { cliEnvironment, defaultGitIdentity } from '../../shared/cli-environment';
 import { parseAdvertisedLongOptions } from '../../shared/cli-options';
-import { DEFAULT_COHORT, isValidNamedCohortId, parseCohortFilter } from '../../shared/cohort';
+import { parseCohortFilter, resolveResponseCohort } from '../../shared/cohort';
 import { exec, execRequired, type ExecResult } from '../../shared/exec';
 import * as github from '../../shared/github';
 import { isRecord, parseMixedOutput } from '../../shared/json';
@@ -304,13 +304,7 @@ async function runReleasePrAction(): Promise<void> {
     return;
   }
 
-  const responseCohort = readResponseCohort(parsedRecord);
-
-  if (cohort !== undefined && responseCohort !== undefined && responseCohort !== cohort) {
-    throw new Error(
-      `Conflicting cohort from monochange step open-release-request: response cohort \`${responseCohort}\` does not match requested cohort \`${cohort}\`.`,
-    );
-  }
+  const releasedCohort = resolveResponseCohort(cohort, parsedRecord);
 
   core.setOutput('result', 'success');
   core.setOutput('json', JSON.stringify(parsedRecord ?? null));
@@ -319,7 +313,7 @@ async function runReleasePrAction(): Promise<void> {
     core.setOutput(name, value);
   }
 
-  core.setOutput('cohort', cohort ?? responseCohort ?? '');
+  core.setOutput('cohort', releasedCohort);
 
   core.info('release-pr completed successfully');
 }
@@ -332,21 +326,4 @@ function setEmptyOutputs(result: 'dry-run' | 'skipped', json: unknown = null): v
   core.setOutput('release-request-url', '');
   core.setOutput('json', JSON.stringify(json));
   core.setOutput('cohort', '');
-}
-
-function readResponseCohort(parsedRecord: Record<string, unknown> | undefined): string | undefined {
-  // The CLI names the cohort in the release manifest, and omits the default one.
-  const raw: unknown = isRecord(parsedRecord?.manifest) ? parsedRecord.manifest.cohort : undefined;
-
-  if (raw === undefined || raw === null || raw === '') {
-    return undefined;
-  }
-
-  if (typeof raw !== 'string' || (raw !== DEFAULT_COHORT && !isValidNamedCohortId(raw))) {
-    throw new Error(
-      'Malformed `cohort` in monochange step open-release-request response: expected a lowercase named cohort id or `default`.',
-    );
-  }
-
-  return raw;
 }

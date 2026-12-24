@@ -111,7 +111,9 @@ describe('action metadata descriptions', () => {
     expect(postMerge.outputs?.cohort).toBeDefined();
     expect(postMerge.outputs?.tags).toBeDefined();
 
-    for (const inputName of ['refresh', 'from']) {
+    expect(hostedRelease.outputs?.cohort).toBeDefined();
+
+    for (const inputName of ['cohort', 'refresh', 'from']) {
       expect(
         hostedRelease.inputs?.[inputName],
         `hosted-release/action.yml input ${inputName}`,
