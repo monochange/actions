@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as core from '@actions/core';
@@ -787,6 +789,26 @@ describe('runPostMergeRelease', () => {
 
     expect(mockCore.info).toHaveBeenCalledWith('Nothing to release: no markdown changesets found');
     expect(mockCore.warning).not.toHaveBeenCalled();
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+  });
+
+  it('warns when the next cut is skipped because a merged cut has no tag yet', async () => {
+    const skipped = readFileSync(
+      new URL('../../shared/fixtures/open-release-request/untagged-cut.json', import.meta.url),
+      'utf8',
+    );
+    mockCore.getInput.mockImplementation((name) => (name === 'open-next-cut' ? 'true' : ''));
+    mockExec.mockImplementation(async (_cmd, args) =>
+      args[1] === 'commit-release' ? skipped : '{}',
+    );
+    mockParse.mockImplementation((text) => JSON.parse(text) as unknown);
+
+    await runPostMergeRelease();
+
+    expect(mockCore.warning).toHaveBeenCalledTimes(1);
+    expect(mockCore.warning).toHaveBeenCalledWith(
+      expect.stringContaining('No release request was opened'),
+    );
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
   });
 

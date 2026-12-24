@@ -1,0 +1,33 @@
+{
+  "active_cut_pr": {
+    "base_branch": "release/backend/v1.1.0",
+    "body": "<!-- monochange:cut-status:start -->\n> **Frozen release cut `v1.1.0`** from `main` (`a6417b0`) — up to date with `main`.\n> Merge this PR once checks pass to tag and publish immediately without pausing `main`.\n<!-- monochange:cut-status:end -->\n\n## Prepared release\n\n- cohort: `backend`\n- command: `step open-release-request`\n- package `api` -> `api/v1.1.0`\n- package `worker` -> `worker/v1.1.0`\n\n## Release notes\n\n### api 1.1.0\n\n### Features\n\n- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [a6417b0](https://github.com/acme/cohorts/commit/a6417b092b25d3db1c482e90791a45a56255452d)\n\n### worker 1.1.0\n\n### Features\n\n- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [a6417b0](https://github.com/acme/cohorts/commit/a6417b092b25d3db1c482e90791a45a56255452d)\n\n## Changed files\n\n- crates/api/CHANGELOG.md\n- crates/api/Cargo.toml\n- crates/worker/CHANGELOG.md\n- crates/worker/Cargo.toml\n\n<!-- monochange:cohort-meta {\"cohort\":\"backend\",\"changesets\":\"v1:4c58ec53821189291bea3ea9be23894f12e196a9c3c9e81819d107cca836a9d5\",\"writes\":\"v1:6abdd4ae6d3ea7a1dba4b6efefea18f3a7b081e3ab418e0346516435dabd7966\"} -->\n\n<!-- monochange:cut-meta:start {\"cut_id\":\"v1.1.0\",\"base_branch\":\"main\",\"cut_base_branch\":\"release/backend/v1.1.0\",\"head_branch\":\"monochange/release/backend/v1.1.0\",\"cut_base_commit\":\"a6417b092b25d3db1c482e90791a45a56255452d\",\"targets\":[\"api@1.1.0\",\"worker@1.1.0\"],\"cohort\":\"backend\"} monochange:cut-meta:end -->",
+    "head_branch": "monochange/release/backend/v1.1.0",
+    "head_sha": "7624467c995acc964e223adf1bf374e3eeb21fe0",
+    "number": 1,
+    "title": "chore(release): backend v1.1.0",
+    "url": "https://github.com/acme/cohorts/pull/1"
+  },
+  "command": "step open-release-request",
+  "command_logs": [
+    "sticky cut PR #1 (`monochange/release/backend/v1.1.0` -> `release/backend/v1.1.0`) is already open; skipping re-cut and updating status banner only"
+  ],
+  "dry_run": false,
+  "release_request": {
+    "auto_merge": false,
+    "base_branch": "release/backend/v1.1.0",
+    "body": "<!-- monochange:cut-status:start -->\n> **Frozen release cut `v1.1.0`** from `main` (`a6417b0`) — up to date with `main`.\n> Merge this PR once checks pass to tag and publish immediately without pausing `main`.\n<!-- monochange:cut-status:end -->\n\n## Prepared release\n\n- cohort: `backend`\n- command: `step open-release-request`\n- package `api` -> `api/v1.1.0`\n- package `worker` -> `worker/v1.1.0`\n\n## Release notes\n\n### api 1.1.0\n\n### Features\n\n- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [a6417b0](https://github.com/acme/cohorts/commit/a6417b092b25d3db1c482e90791a45a56255452d)\n\n### worker 1.1.0\n\n### Features\n\n- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [a6417b0](https://github.com/acme/cohorts/commit/a6417b092b25d3db1c482e90791a45a56255452d)\n\n## Changed files\n\n- crates/api/CHANGELOG.md\n- crates/api/Cargo.toml\n- crates/worker/CHANGELOG.md\n- crates/worker/Cargo.toml\n\n<!-- monochange:cohort-meta {\"cohort\":\"backend\",\"changesets\":\"v1:4c58ec53821189291bea3ea9be23894f12e196a9c3c9e81819d107cca836a9d5\",\"writes\":\"v1:6abdd4ae6d3ea7a1dba4b6efefea18f3a7b081e3ab418e0346516435dabd7966\"} -->\n\n<!-- monochange:cut-meta:start {\"cut_id\":\"v1.1.0\",\"base_branch\":\"main\",\"cut_base_branch\":\"release/backend/v1.1.0\",\"head_branch\":\"monochange/release/backend/v1.1.0\",\"cut_base_commit\":\"a6417b092b25d3db1c482e90791a45a56255452d\",\"targets\":[\"api@1.1.0\",\"worker@1.1.0\"],\"cohort\":\"backend\"} monochange:cut-meta:end -->",
+    "commit_message": {
+      "body": null,
+      "subject": "chore(release): backend v1.1.0"
+    },
+    "head_branch": "monochange/release/backend/v1.1.0",
+    "labels": ["release", "release:backend"],
+    "owner": "acme",
+    "provider": "github",
+    "repo": "cohorts",
+    "repository": "acme/cohorts",
+    "title": "chore(release): backend v1.1.0"
+  },
+  "release_request_result": "acme/cohorts #1 (updated banner) via github"
+}

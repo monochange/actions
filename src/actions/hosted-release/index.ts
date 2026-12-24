@@ -5,6 +5,7 @@ import { execRequired } from '../../shared/exec';
 import { getBooleanInput, getOptionalInput } from '../../shared/inputs';
 import { isRecord, parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
+import { warnAboutUntaggedCut } from '../../shared/release-request';
 
 type Octokit = ReturnType<typeof github.getOctokit>;
 
@@ -262,29 +263,34 @@ async function runReleaseCommand(
 
 /**
  * Report the release pull request branches from the prepared release that
- * the previous command saved, without contacting the hosted app.
+ * the previous command saved, without contacting the hosted app. Return
+ * `undefined` if the CLI skipped the release for an untagged cut.
  */
 async function reportReleaseTarget(
   command: string,
   options: CliOptions,
   from = '',
-): Promise<ReleaseRequestTarget> {
-  const target = parseReleaseRequestTarget(
-    await runHostedStep(
-      command,
-      [
-        'step',
-        'open-release-request',
-        '--backend',
-        'hosted',
-        '--dry-run',
-        '--format',
-        'json',
-        ...(from ? ['--from', from] : []),
-      ],
-      options,
-    ),
+): Promise<ReleaseRequestTarget | undefined> {
+  const stdout = await runHostedStep(
+    command,
+    [
+      'step',
+      'open-release-request',
+      '--backend',
+      'hosted',
+      '--dry-run',
+      '--format',
+      'json',
+      ...(from ? ['--from', from] : []),
+    ],
+    options,
   );
+
+  if (warnAboutUntaggedCut(parseMixedOutput(stdout))) {
+    return undefined;
+  }
+
+  const target = parseReleaseRequestTarget(stdout);
 
   core.setOutput('head-branch', target.headBranch);
   core.setOutput('base-branch', target.baseBranch);
@@ -370,7 +376,7 @@ export async function runHostedRelease(): Promise<void> {
     }),
   };
 
-  let target: ReleaseRequestTarget;
+  let target: ReleaseRequestTarget | undefined;
 
   if (inputs.releaseCommand) {
     await runReleaseCommand(monochange.command, inputs, options);
@@ -387,13 +393,19 @@ export async function runHostedRelease(): Promise<void> {
     await runHostedStep(monochange.command, prepareArgs, options);
     target = await reportReleaseTarget(monochange.command, options, inputs.from);
 
-    if (!inputs.dryRun) {
+    if (target && !inputs.dryRun) {
       await publishWithBuiltInSteps(monochange.command, target, {
         ...options,
         from: inputs.from,
         refresh: inputs.refresh,
       });
     }
+  }
+
+  if (!target) {
+    core.setOutput('result', 'skipped');
+
+    return;
   }
 
   if (inputs.dryRun) {

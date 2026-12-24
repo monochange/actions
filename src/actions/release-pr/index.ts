@@ -7,7 +7,12 @@ import { exec, execRequired, type ExecResult } from '../../shared/exec';
 import * as github from '../../shared/github';
 import { isRecord, parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
-import { openReleaseRequest, releaseRequestCommands } from '../../shared/release-request';
+import {
+  openReleaseRequest,
+  readReleaseRequestOutputs,
+  releaseRequestCommands,
+  warnAboutUntaggedCut,
+} from '../../shared/release-request';
 
 type MinimumPermission = 'admin' | 'maintain' | 'push' | 'write';
 
@@ -292,6 +297,13 @@ async function runReleasePrAction(): Promise<void> {
 
   const parsed = parseMixedOutput(stdout);
   const parsedRecord = isRecord(parsed) ? parsed : undefined;
+
+  if (warnAboutUntaggedCut(parsedRecord)) {
+    setEmptyOutputs('skipped', parsedRecord);
+
+    return;
+  }
+
   const responseCohort = readResponseCohort(parsedRecord);
 
   if (cohort !== undefined && responseCohort !== undefined && responseCohort !== cohort) {
@@ -302,36 +314,29 @@ async function runReleasePrAction(): Promise<void> {
 
   core.setOutput('result', 'success');
   core.setOutput('json', JSON.stringify(parsedRecord ?? null));
-  core.setOutput('head-branch', parsedRecord?.headBranch ?? '');
-  core.setOutput('base-branch', parsedRecord?.baseBranch ?? '');
-  core.setOutput(
-    'release-request-number',
-    typeof parsedRecord?.number === 'number' || typeof parsedRecord?.number === 'string'
-      ? String(parsedRecord.number)
-      : '',
-  );
-  core.setOutput('release-request-url', parsedRecord?.url ?? '');
+
+  for (const [name, value] of Object.entries(readReleaseRequestOutputs(parsedRecord))) {
+    core.setOutput(name, value);
+  }
+
   core.setOutput('cohort', cohort ?? responseCohort ?? '');
 
   core.info('release-pr completed successfully');
 }
 
-function setEmptyOutputs(result: 'dry-run' | 'skipped'): void {
+function setEmptyOutputs(result: 'dry-run' | 'skipped', json: unknown = null): void {
   core.setOutput('result', result);
   core.setOutput('head-branch', '');
   core.setOutput('base-branch', '');
   core.setOutput('release-request-number', '');
   core.setOutput('release-request-url', '');
-  core.setOutput('json', 'null');
+  core.setOutput('json', JSON.stringify(json));
   core.setOutput('cohort', '');
 }
 
 function readResponseCohort(parsedRecord: Record<string, unknown> | undefined): string | undefined {
-  if (parsedRecord === undefined || !Object.hasOwn(parsedRecord, 'cohort')) {
-    return undefined;
-  }
-
-  const raw: unknown = parsedRecord.cohort;
+  // The CLI names the cohort in the release manifest, and omits the default one.
+  const raw: unknown = isRecord(parsedRecord?.manifest) ? parsedRecord.manifest.cohort : undefined;
 
   if (raw === undefined || raw === null || raw === '') {
     return undefined;

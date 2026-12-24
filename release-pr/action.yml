@@ -61,15 +61,15 @@ inputs:
     default: 'false'
 outputs:
   result:
-    description: 'success, skipped when there is nothing to release, dry-run, or failed.'
+    description: 'success, skipped when there is nothing to release or a merged cut has no tag yet, dry-run, or failed.'
   head-branch:
     description: 'Release PR head branch.'
   base-branch:
     description: 'Release PR base branch.'
   release-request-number:
-    description: 'PR number.'
+    description: 'PR number. Only set for a frozen cut that was already open.'
   release-request-url:
-    description: 'PR URL.'
+    description: 'PR URL. Only set for a frozen cut that was already open.'
   cohort:
     description: 'Release cohort from the explicit selector or authoritative CLI response. Empty when omitted without a response cohort, when skipped, on dry-run, or when the run fails.'
   json:

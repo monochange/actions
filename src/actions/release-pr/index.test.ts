@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as core from '@actions/core';
@@ -31,25 +33,36 @@ vi.mock('../../shared/exec', () => ({
   execRequired: vi.fn(),
 }));
 
-vi.mock('../../shared/json', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  parseMixedOutput: vi.fn(),
-}));
-
 vi.mock('../../shared/monochange-cli', () => ({
   resolveMonochange: vi.fn(),
 }));
 
 import { exec, execRequired } from '../../shared/exec';
-import { parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
 
 const mockExec = vi.mocked(execRequired);
 const mockProbe = vi.mocked(exec);
 const mockResolve = vi.mocked(resolveMonochange);
-const mockParse = vi.mocked(parseMixedOutput);
 const mockCore = vi.mocked(core);
 const mockGithub = vi.mocked(github);
+
+/** What a real monochange CLI printed for `step open-release-request --format json`. */
+function cliOutput(name: string): string {
+  return readFileSync(
+    new URL(`../../shared/fixtures/open-release-request/${name}.json`, import.meta.url),
+    'utf8',
+  );
+}
+
+/** The CLI output with another cohort in its manifest. */
+function cliOutputWithCohort(cohort: unknown): string {
+  return JSON.stringify({ ...JSON.parse(cliOutput('rolling-cohort')), manifest: { cohort } });
+}
+
+/** The last value of every output. */
+function outputs(): Record<string, unknown> {
+  return Object.fromEntries(mockCore.setOutput.mock.calls);
+}
 
 const MODERN_HELP = [
   'Open or update the hosted release request from prepared release state',
@@ -163,13 +176,7 @@ describe('runReleasePr', () => {
       version: '1.0.0',
     });
     mockProbe.mockResolvedValue({ exitCode: 0, stderr: '', stdout: MODERN_HELP });
-    mockExec.mockResolvedValue('{"number":42}');
-    mockParse.mockReturnValue({
-      baseBranch: 'main',
-      headBranch: 'release/1.0',
-      number: 42,
-      url: 'https://github.com/monochange/actions/pull/42',
-    });
+    mockExec.mockResolvedValue(cliOutput('rolling'));
   });
 
   it('runs release-pr and sets outputs', async () => {
@@ -183,8 +190,88 @@ describe('runReleasePr', () => {
       },
     );
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
-    expect(mockCore.setOutput).toHaveBeenCalledWith('release-request-number', '42');
     expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+  });
+
+  // The CLI reports no number or URL for a pull request that it just opened.
+  it.each([
+    { base: 'main', cohort: '', head: 'monochange/release/release', name: 'rolling' },
+    {
+      base: 'main',
+      cohort: 'frontend',
+      head: 'monochange/release/frontend',
+      name: 'rolling-cohort',
+    },
+    { base: 'release/v1.1.0', cohort: '', head: 'monochange/release/v1.1.0', name: 'cut' },
+    {
+      base: 'release/backend/v1.1.0',
+      cohort: 'backend',
+      head: 'monochange/release/backend/v1.1.0',
+      name: 'cut-cohort',
+    },
+  ])('reads the outputs of a new release request ($name)', async ({ base, cohort, head, name }) => {
+    mockExec.mockResolvedValue(cliOutput(name));
+
+    await runReleasePr();
+
+    expect(outputs()).toEqual({
+      'base-branch': base,
+      cohort,
+      'head-branch': head,
+      json: JSON.stringify(JSON.parse(cliOutput(name))),
+      'release-request-number': '',
+      'release-request-url': '',
+      result: 'success',
+    });
+  });
+
+  it.each([
+    { base: 'release/v1.1.0', head: 'monochange/release/v1.1.0', name: 'open-cut' },
+    {
+      base: 'release/backend/v1.1.0',
+      head: 'monochange/release/backend/v1.1.0',
+      name: 'open-cut-cohort',
+    },
+  ])('reads the outputs of a cut that is already open ($name)', async ({ base, head, name }) => {
+    mockExec.mockResolvedValue(cliOutput(name));
+
+    await runReleasePr();
+
+    expect(outputs()).toMatchObject({
+      'base-branch': base,
+      'head-branch': head,
+      'release-request-number': '1',
+      'release-request-url': 'https://github.com/acme/cohorts/pull/1',
+      result: 'success',
+    });
+  });
+
+  it.each([
+    { branch: 'release/v1.1.0', inputs: {}, name: 'untagged-cut' },
+    {
+      branch: 'release/backend/v1.1.0',
+      inputs: { cohort: 'backend', format: 'text' },
+      name: 'untagged-cut-cohort',
+    },
+  ])('skips when a merged cut has no tag yet ($name)', async ({ branch, inputs, name }) => {
+    setInputs(inputs);
+    mockExec.mockResolvedValue(cliOutput(name));
+
+    await runReleasePr();
+
+    expect(executedSteps()).toEqual(['open-release-request', 'prepare-release', 'commit-release']);
+    expect(outputs()).toEqual({
+      'base-branch': '',
+      cohort: '',
+      'head-branch': '',
+      json: JSON.stringify(JSON.parse(cliOutput(name))),
+      'release-request-number': '',
+      'release-request-url': '',
+      result: 'skipped',
+    });
+    expect(mockCore.warning).toHaveBeenCalledWith(
+      expect.stringContaining(`the release cut on \`${branch}\` is merged but not tagged`),
+    );
   });
 
   it.each(['backend', 'default'])(
@@ -209,13 +296,7 @@ describe('runReleasePr', () => {
   it.each(['default', 'backend'])(
     'emits the authoritative CLI cohort %s when the selector is omitted',
     async (cohort) => {
-      mockParse.mockReturnValue({
-        baseBranch: 'main',
-        cohort,
-        headBranch: 'monochange/release/backend',
-        number: 42,
-        url: 'https://github.com/monochange/actions/pull/42',
-      });
+      mockExec.mockResolvedValue(cliOutputWithCohort(cohort));
 
       await runReleasePr();
 
@@ -231,7 +312,7 @@ describe('runReleasePr', () => {
   it.each([undefined, null, ''])(
     'treats absent authoritative CLI cohort %j as empty',
     async (cohort) => {
-      mockParse.mockReturnValue({ cohort });
+      mockExec.mockResolvedValue(cliOutputWithCohort(cohort));
 
       await runReleasePr();
 
@@ -241,12 +322,7 @@ describe('runReleasePr', () => {
 
   it('accepts an authoritative CLI cohort matching the explicit selector', async () => {
     mockCore.getInput.mockImplementation((name) => (name === 'cohort' ? 'backend' : ''));
-    mockParse.mockReturnValue({
-      cohort: 'backend',
-      headBranch: 'monochange/release/backend',
-      number: 42,
-      url: 'https://github.com/monochange/actions/pull/42',
-    });
+    mockExec.mockResolvedValue(cliOutputWithCohort('backend'));
 
     await runReleasePr();
 
@@ -256,12 +332,7 @@ describe('runReleasePr', () => {
 
   it('rejects a CLI cohort that conflicts with the explicit selector and clears cohort output', async () => {
     mockCore.getInput.mockImplementation((name) => (name === 'cohort' ? 'backend' : ''));
-    mockParse.mockReturnValue({
-      cohort: 'web',
-      headBranch: 'monochange/release/web',
-      number: 42,
-      url: 'https://github.com/monochange/actions/pull/42',
-    });
+    mockExec.mockResolvedValue(cliOutputWithCohort('web'));
 
     await expect(runReleasePr()).rejects.toThrow(
       'Conflicting cohort from monochange step open-release-request: response cohort `web` does not match requested cohort `backend`.',
@@ -279,7 +350,7 @@ describe('runReleasePr', () => {
   ])(
     'rejects malformed authoritative CLI cohort metadata (%s) and clears cohort output',
     async (_label, cohort) => {
-      mockParse.mockReturnValue({ cohort });
+      mockExec.mockResolvedValue(cliOutputWithCohort(cohort));
 
       await expect(runReleasePr()).rejects.toThrow(
         'Malformed `cohort` in monochange step open-release-request response',
@@ -309,22 +380,6 @@ describe('runReleasePr', () => {
     await runReleasePr();
 
     expect(mockCore.info).toHaveBeenCalled();
-  });
-
-  it('outputs empty release-request-number when parsed number is not a number or string', async () => {
-    mockParse.mockReturnValue({ number: null });
-
-    await runReleasePr();
-
-    expect(mockCore.setOutput).toHaveBeenCalledWith('release-request-number', '');
-  });
-
-  it('outputs release-request-number when parsed number is a string', async () => {
-    mockParse.mockReturnValue({ number: '42' });
-
-    await runReleasePr();
-
-    expect(mockCore.setOutput).toHaveBeenCalledWith('release-request-number', '42');
   });
 
   it('masks the token and passes it only to the CLI', async () => {
@@ -365,7 +420,7 @@ describe('runReleasePr', () => {
   });
 
   it('outputs empty values when parsed is undefined', async () => {
-    mockParse.mockReturnValue(undefined);
+    mockExec.mockResolvedValue('not json');
 
     await runReleasePr();
 
@@ -566,7 +621,6 @@ describe('runReleasePr', () => {
     }
 
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
-    expect(mockCore.setOutput).toHaveBeenCalledWith('release-request-number', '42');
     expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
   });
 
@@ -574,12 +628,7 @@ describe('runReleasePr', () => {
     setCommentContext({ body: '/refresh', number: 11 });
     setInputs({ cohort: 'backend' });
     mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
-    mockParse.mockReturnValue({
-      cohort: 'backend',
-      headBranch: 'monochange/release/backend',
-      number: 42,
-      url: 'https://github.com/monochange/actions/pull/42',
-    });
+    mockExec.mockResolvedValue(cliOutputWithCohort('backend'));
 
     await runReleasePr();
 

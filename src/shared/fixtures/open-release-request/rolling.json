@@ -1,0 +1,549 @@
+{
+  "issue_comments": [],
+  "manifest": {
+    "changed_files": [
+      "CHANGELOG-sdk.md",
+      "crates/api/CHANGELOG.md",
+      "crates/api/Cargo.toml",
+      "crates/sdk-core/Cargo.toml",
+      "crates/worker/CHANGELOG.md",
+      "crates/worker/Cargo.toml",
+      "packages/sdk-js/package.json",
+      "packages/web/CHANGELOG.md",
+      "packages/web/package.json"
+    ],
+    "changelogs": [
+      {
+        "format": "monochange",
+        "notes": {
+          "sections": [
+            {
+              "collapsed": false,
+              "entries": [
+                "- **Retry failed requests.** Clients retry a failed request once.\n  _Owner:_ Test User · _Introduced in:_ [682585f](https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2)"
+              ],
+              "title": "Features"
+            }
+          ],
+          "summary": ["Grouped release for `sdk`."],
+          "title": "[1.1.0](https://github.com/acme/cohorts/releases/tag/v1.1.0) (2026-09-10)"
+        },
+        "output": "default",
+        "owner_id": "sdk",
+        "owner_kind": "group",
+        "path": "CHANGELOG-sdk.md",
+        "rendered": "## [1.1.0](https://github.com/acme/cohorts/releases/tag/v1.1.0) (2026-09-10)\n\nGrouped release for `sdk`.\n\n### Features\n\n- **Retry failed requests.** Clients retry a failed request once.\n  _Owner:_ Test User · _Introduced in:_ [682585f](https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2)",
+        "stream": "default"
+      },
+      {
+        "format": "monochange",
+        "notes": {
+          "sections": [
+            {
+              "collapsed": false,
+              "entries": [
+                "- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [682585f](https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2)"
+              ],
+              "title": "Features"
+            }
+          ],
+          "summary": [],
+          "title": "api [1.1.0](https://github.com/acme/cohorts/releases/tag/api/v1.1.0) (2026-09-10)"
+        },
+        "output": "default",
+        "owner_id": "api",
+        "owner_kind": "package",
+        "path": "crates/api/CHANGELOG.md",
+        "rendered": "## api [1.1.0](https://github.com/acme/cohorts/releases/tag/api/v1.1.0) (2026-09-10)\n\n### Features\n\n- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [682585f](https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2)",
+        "stream": "default"
+      },
+      {
+        "format": "monochange",
+        "notes": {
+          "sections": [
+            {
+              "collapsed": false,
+              "entries": [
+                "- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [682585f](https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2)"
+              ],
+              "title": "Features"
+            }
+          ],
+          "summary": [],
+          "title": "worker [1.1.0](https://github.com/acme/cohorts/releases/tag/worker/v1.1.0) (2026-09-10)"
+        },
+        "output": "default",
+        "owner_id": "worker",
+        "owner_kind": "package",
+        "path": "crates/worker/CHANGELOG.md",
+        "rendered": "## worker [1.1.0](https://github.com/acme/cohorts/releases/tag/worker/v1.1.0) (2026-09-10)\n\n### Features\n\n- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [682585f](https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2)",
+        "stream": "default"
+      },
+      {
+        "format": "monochange",
+        "notes": {
+          "sections": [
+            {
+              "collapsed": false,
+              "entries": [
+                "- **Follow the system color scheme.** The app switches to dark mode with the operating system.\n  _Owner:_ Test User · _Introduced in:_ [682585f](https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2)"
+              ],
+              "title": "Fixes"
+            }
+          ],
+          "summary": [],
+          "title": "web [2.0.1](https://github.com/acme/cohorts/releases/tag/web/v2.0.1) (2026-09-10)"
+        },
+        "output": "default",
+        "owner_id": "web",
+        "owner_kind": "package",
+        "path": "packages/web/CHANGELOG.md",
+        "rendered": "## web [2.0.1](https://github.com/acme/cohorts/releases/tag/web/v2.0.1) (2026-09-10)\n\n### Fixes\n\n- **Follow the system color scheme.** The app switches to dark mode with the operating system.\n  _Owner:_ Test User · _Introduced in:_ [682585f](https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2)",
+        "stream": "default"
+      }
+    ],
+    "changesets": [
+      {
+        "context": {
+          "capabilities": {
+            "actor_profiles": true,
+            "commit_web_urls": true,
+            "issue_comments": true,
+            "related_issues": true,
+            "review_request_lookup": true
+          },
+          "host": "github.com",
+          "introduced": {
+            "actor": {
+              "display_name": "Test User",
+              "host": "github.com",
+              "id": null,
+              "login": null,
+              "provider": "github",
+              "source": "commit_author",
+              "url": null
+            },
+            "commit": {
+              "author_email": "test@example.com",
+              "author_name": "Test User",
+              "authored_at": "2026-12-24T10:54:28Z",
+              "committed_at": "2026-12-24T10:54:28Z",
+              "host": "github.com",
+              "provider": "github",
+              "sha": "682585fec06782093fc3c9e4f28d2f580cb846f2",
+              "short_sha": "682585f",
+              "url": "https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2"
+            },
+            "review_request": null
+          },
+          "last_updated": {
+            "actor": {
+              "display_name": "Test User",
+              "host": "github.com",
+              "id": null,
+              "login": null,
+              "provider": "github",
+              "source": "commit_author",
+              "url": null
+            },
+            "commit": {
+              "author_email": "test@example.com",
+              "author_name": "Test User",
+              "authored_at": "2026-12-24T10:54:28Z",
+              "committed_at": "2026-12-24T10:54:28Z",
+              "host": "github.com",
+              "provider": "github",
+              "sha": "682585fec06782093fc3c9e4f28d2f580cb846f2",
+              "short_sha": "682585f",
+              "url": "https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2"
+            },
+            "review_request": null
+          },
+          "provider": "github",
+          "related_issues": []
+        },
+        "details": "The API now hands slow jobs to the worker.",
+        "path": ".changeset/backend-queue.md",
+        "summary": "Process jobs in the background",
+        "targets": [
+          {
+            "bump": "minor",
+            "change_type": "minor",
+            "evidence_refs": [],
+            "id": "api",
+            "kind": "package",
+            "origin": "direct-change"
+          },
+          {
+            "bump": "minor",
+            "change_type": "minor",
+            "evidence_refs": [],
+            "id": "worker",
+            "kind": "package",
+            "origin": "direct-change"
+          }
+        ]
+      },
+      {
+        "context": {
+          "capabilities": {
+            "actor_profiles": true,
+            "commit_web_urls": true,
+            "issue_comments": true,
+            "related_issues": true,
+            "review_request_lookup": true
+          },
+          "host": "github.com",
+          "introduced": {
+            "actor": {
+              "display_name": "Test User",
+              "host": "github.com",
+              "id": null,
+              "login": null,
+              "provider": "github",
+              "source": "commit_author",
+              "url": null
+            },
+            "commit": {
+              "author_email": "test@example.com",
+              "author_name": "Test User",
+              "authored_at": "2026-12-24T10:54:28Z",
+              "committed_at": "2026-12-24T10:54:28Z",
+              "host": "github.com",
+              "provider": "github",
+              "sha": "682585fec06782093fc3c9e4f28d2f580cb846f2",
+              "short_sha": "682585f",
+              "url": "https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2"
+            },
+            "review_request": null
+          },
+          "last_updated": {
+            "actor": {
+              "display_name": "Test User",
+              "host": "github.com",
+              "id": null,
+              "login": null,
+              "provider": "github",
+              "source": "commit_author",
+              "url": null
+            },
+            "commit": {
+              "author_email": "test@example.com",
+              "author_name": "Test User",
+              "authored_at": "2026-12-24T10:54:28Z",
+              "committed_at": "2026-12-24T10:54:28Z",
+              "host": "github.com",
+              "provider": "github",
+              "sha": "682585fec06782093fc3c9e4f28d2f580cb846f2",
+              "short_sha": "682585f",
+              "url": "https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2"
+            },
+            "review_request": null
+          },
+          "provider": "github",
+          "related_issues": []
+        },
+        "details": "Clients retry a failed request once.",
+        "path": ".changeset/client-retries.md",
+        "summary": "Retry failed requests",
+        "targets": [
+          {
+            "bump": "minor",
+            "change_type": "minor",
+            "evidence_refs": [],
+            "id": "sdk",
+            "kind": "group",
+            "origin": "direct-change"
+          }
+        ]
+      },
+      {
+        "context": {
+          "capabilities": {
+            "actor_profiles": true,
+            "commit_web_urls": true,
+            "issue_comments": true,
+            "related_issues": true,
+            "review_request_lookup": true
+          },
+          "host": "github.com",
+          "introduced": {
+            "actor": {
+              "display_name": "Test User",
+              "host": "github.com",
+              "id": null,
+              "login": null,
+              "provider": "github",
+              "source": "commit_author",
+              "url": null
+            },
+            "commit": {
+              "author_email": "test@example.com",
+              "author_name": "Test User",
+              "authored_at": "2026-12-24T10:54:28Z",
+              "committed_at": "2026-12-24T10:54:28Z",
+              "host": "github.com",
+              "provider": "github",
+              "sha": "682585fec06782093fc3c9e4f28d2f580cb846f2",
+              "short_sha": "682585f",
+              "url": "https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2"
+            },
+            "review_request": null
+          },
+          "last_updated": {
+            "actor": {
+              "display_name": "Test User",
+              "host": "github.com",
+              "id": null,
+              "login": null,
+              "provider": "github",
+              "source": "commit_author",
+              "url": null
+            },
+            "commit": {
+              "author_email": "test@example.com",
+              "author_name": "Test User",
+              "authored_at": "2026-12-24T10:54:28Z",
+              "committed_at": "2026-12-24T10:54:28Z",
+              "host": "github.com",
+              "provider": "github",
+              "sha": "682585fec06782093fc3c9e4f28d2f580cb846f2",
+              "short_sha": "682585f",
+              "url": "https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2"
+            },
+            "review_request": null
+          },
+          "provider": "github",
+          "related_issues": []
+        },
+        "details": "The app switches to dark mode with the operating system.",
+        "path": ".changeset/frontend-dark-mode.md",
+        "summary": "Follow the system color scheme",
+        "targets": [
+          {
+            "bump": "patch",
+            "change_type": "patch",
+            "evidence_refs": [],
+            "id": "web",
+            "kind": "package",
+            "origin": "direct-change"
+          }
+        ]
+      }
+    ],
+    "command": "step open-release-request",
+    "deleted_changesets": [
+      ".changeset/backend-queue.md",
+      ".changeset/client-retries.md",
+      ".changeset/frontend-dark-mode.md"
+    ],
+    "dry_run": false,
+    "group_version": "1.1.0",
+    "package_publications": [
+      {
+        "ecosystem": "cargo",
+        "mode": "builtin",
+        "package": "api",
+        "registry": "crates_io",
+        "trusted_publishing": {
+          "enabled": true,
+          "environment": null,
+          "mode": "required",
+          "repository": null,
+          "workflow": null
+        },
+        "version": "1.1.0"
+      },
+      {
+        "ecosystem": "cargo",
+        "mode": "builtin",
+        "package": "sdk-core",
+        "registry": "crates_io",
+        "trusted_publishing": {
+          "enabled": true,
+          "environment": null,
+          "mode": "required",
+          "repository": null,
+          "workflow": null
+        },
+        "version": "1.1.0"
+      },
+      {
+        "ecosystem": "npm",
+        "mode": "builtin",
+        "package": "sdk-js",
+        "registry": "npm",
+        "trusted_publishing": {
+          "enabled": true,
+          "environment": null,
+          "mode": "required",
+          "repository": null,
+          "workflow": null
+        },
+        "version": "1.1.0"
+      },
+      {
+        "ecosystem": "npm",
+        "mode": "builtin",
+        "package": "web",
+        "registry": "npm",
+        "trusted_publishing": {
+          "enabled": true,
+          "environment": null,
+          "mode": "required",
+          "repository": null,
+          "workflow": null
+        },
+        "version": "2.0.1"
+      },
+      {
+        "ecosystem": "cargo",
+        "mode": "builtin",
+        "package": "worker",
+        "registry": "crates_io",
+        "trusted_publishing": {
+          "enabled": true,
+          "environment": null,
+          "mode": "required",
+          "repository": null,
+          "workflow": null
+        },
+        "version": "1.1.0"
+      }
+    ],
+    "plan": {
+      "compatibility_evidence": [],
+      "decisions": [
+        {
+          "bump": "minor",
+          "package": "cargo:crates/api/Cargo.toml",
+          "planned_version": "1.1.0",
+          "reasons": ["Process jobs in the background"],
+          "trigger": "direct-change",
+          "upstream_sources": ["cargo:crates/api/Cargo.toml"]
+        },
+        {
+          "bump": "minor",
+          "package": "cargo:crates/sdk-core/Cargo.toml",
+          "planned_version": "1.1.0",
+          "reasons": ["Retry failed requests", "shares version group `sdk`"],
+          "trigger": "direct-change",
+          "upstream_sources": [
+            "cargo:crates/sdk-core/Cargo.toml",
+            "npm:packages/sdk-js/package.json"
+          ]
+        },
+        {
+          "bump": "minor",
+          "package": "cargo:crates/worker/Cargo.toml",
+          "planned_version": "1.1.0",
+          "reasons": ["Process jobs in the background"],
+          "trigger": "direct-change",
+          "upstream_sources": ["cargo:crates/worker/Cargo.toml"]
+        },
+        {
+          "bump": "minor",
+          "package": "npm:packages/sdk-js/package.json",
+          "planned_version": "1.1.0",
+          "reasons": ["Retry failed requests", "shares version group `sdk`"],
+          "trigger": "direct-change",
+          "upstream_sources": [
+            "cargo:crates/sdk-core/Cargo.toml",
+            "npm:packages/sdk-js/package.json"
+          ]
+        },
+        {
+          "bump": "patch",
+          "package": "npm:packages/web/package.json",
+          "planned_version": "2.0.1",
+          "reasons": ["Follow the system color scheme"],
+          "trigger": "direct-change",
+          "upstream_sources": ["npm:packages/web/package.json"]
+        }
+      ],
+      "groups": [
+        {
+          "bump": "minor",
+          "id": "sdk",
+          "members": ["cargo:crates/sdk-core/Cargo.toml", "npm:packages/sdk-js/package.json"],
+          "planned_version": "1.1.0"
+        }
+      ],
+      "unresolved_items": [],
+      "warnings": [],
+      "workspace_root": "."
+    },
+    "release_targets": [
+      {
+        "id": "api",
+        "kind": "package",
+        "members": ["api"],
+        "release": true,
+        "rendered_changelog_title": "api [1.1.0](https://github.com/acme/cohorts/releases/tag/api/v1.1.0) (2026-09-10)",
+        "rendered_title": "api v1.1.0 (2026-09-10)",
+        "tag": true,
+        "tag_name": "api/v1.1.0",
+        "version": "1.1.0",
+        "version_format": "namespaced"
+      },
+      {
+        "id": "sdk",
+        "kind": "group",
+        "members": ["sdk-core", "sdk-js"],
+        "release": true,
+        "rendered_changelog_title": "[1.1.0](https://github.com/acme/cohorts/releases/tag/v1.1.0) (2026-09-10)",
+        "rendered_title": "v1.1.0 (2026-09-10)",
+        "tag": true,
+        "tag_name": "v1.1.0",
+        "version": "1.1.0",
+        "version_format": "primary"
+      },
+      {
+        "id": "web",
+        "kind": "package",
+        "members": ["web"],
+        "release": true,
+        "rendered_changelog_title": "web [2.0.1](https://github.com/acme/cohorts/releases/tag/web/v2.0.1) (2026-09-10)",
+        "rendered_title": "web v2.0.1 (2026-09-10)",
+        "tag": true,
+        "tag_name": "web/v2.0.1",
+        "version": "2.0.1",
+        "version_format": "namespaced"
+      },
+      {
+        "id": "worker",
+        "kind": "package",
+        "members": ["worker"],
+        "release": true,
+        "rendered_changelog_title": "worker [1.1.0](https://github.com/acme/cohorts/releases/tag/worker/v1.1.0) (2026-09-10)",
+        "rendered_title": "worker v1.1.0 (2026-09-10)",
+        "tag": true,
+        "tag_name": "worker/v1.1.0",
+        "version": "1.1.0",
+        "version_format": "namespaced"
+      }
+    ],
+    "released_packages": ["api", "sdk-core", "sdk-js", "web", "worker"],
+    "version": null
+  },
+  "package_publish": null,
+  "publish_rate_limits": null,
+  "release_commit": null,
+  "release_request": {
+    "auto_merge": false,
+    "base_branch": "main",
+    "body": "## Prepared release\n\n- command: `step open-release-request`\n- package `api` -> `api/v1.1.0`\n- group `sdk` -> `v1.1.0`\n- package `web` -> `web/v2.0.1`\n- package `worker` -> `worker/v1.1.0`\n\n## Release notes\n\n### api 1.1.0\n\n### Features\n\n- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [682585f](https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2)\n\n### sdk 1.1.0\n\nGrouped release for `sdk`.\n\n### Features\n\n- **Retry failed requests.** Clients retry a failed request once.\n  _Owner:_ Test User · _Introduced in:_ [682585f](https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2)\n\n### web 2.0.1\n\n### Fixes\n\n- **Follow the system color scheme.** The app switches to dark mode with the operating system.\n  _Owner:_ Test User · _Introduced in:_ [682585f](https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2)\n\n### worker 1.1.0\n\n### Features\n\n- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [682585f](https://github.com/acme/cohorts/commit/682585fec06782093fc3c9e4f28d2f580cb846f2)\n\n## Changed files\n\n- CHANGELOG-sdk.md\n- crates/api/CHANGELOG.md\n- crates/api/Cargo.toml\n- crates/sdk-core/Cargo.toml\n- crates/worker/CHANGELOG.md\n- crates/worker/Cargo.toml\n- packages/sdk-js/package.json\n- packages/web/CHANGELOG.md\n- packages/web/package.json",
+    "commit_message": {
+      "body": "Prepare release.\n\n- release targets: api (1.1.0), sdk (1.1.0), web (2.0.1), worker (1.1.0)\n- released packages: api, sdk-core, sdk-js, web, worker\n- updated changelogs: CHANGELOG-sdk.md, crates/api/CHANGELOG.md, crates/worker/CHANGELOG.md, packages/web/CHANGELOG.md\n- deleted changesets: .changeset/backend-queue.md, .changeset/client-retries.md, .changeset/frontend-dark-mode.md",
+      "subject": "chore(release): prepare release"
+    },
+    "head_branch": "monochange/release/release",
+    "labels": ["release"],
+    "owner": "acme",
+    "provider": "github",
+    "repo": "cohorts",
+    "repository": "acme/cohorts",
+    "title": "chore(release): prepare release"
+  },
+  "releases": []
+}

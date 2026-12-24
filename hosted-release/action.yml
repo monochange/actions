@@ -40,7 +40,7 @@ inputs:
     default: ''
 outputs:
   result:
-    description: 'success, dry-run, or failed.'
+    description: 'success, skipped when a merged cut has no tag yet, dry-run, or failed.'
   head-branch:
     description: 'Release pull request head branch.'
   base-branch:

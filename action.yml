@@ -289,7 +289,7 @@ inputs:
     default: 'false'
 outputs:
   result:
-    description: 'Final action result. For merge: fast-forwarded, updated (wait for fresh PR head checks and run again), or dry-run. For release-pr: success, skipped when there is nothing to release, or dry-run. For fail-when: skipped when should-fail is false and failed when the dispatcher catches the intentional failure.'
+    description: 'Final action result. For merge: fast-forwarded, updated (wait for fresh PR head checks and run again), or dry-run. For release-pr: success, skipped when there is nothing to release or a merged cut has no tag yet, or dry-run. For open-release-request and hosted-release: skipped when a merged cut has no tag yet. For fail-when: skipped when should-fail is false and failed when the dispatcher catches the intentional failure.'
   failed:
     description: 'For fail-when, whether the action intentionally failed (true) or skipped (false).'
   reason:

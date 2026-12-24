@@ -21,6 +21,7 @@ import {
   openReleaseRequest,
   releaseRequestCommands,
   type ReleaseRequestOptions,
+  warnAboutUntaggedCut,
 } from '../../shared/release-request';
 
 export interface PostMergeReleaseInputs {
@@ -478,7 +479,11 @@ export async function runPostMergeRelease(): Promise<void> {
         // the run, but it must not pass for an empty cut either.
         try {
           const cohort = await resolveNextCutCohort(monochange.command, recordCohort);
-          await openReleaseRequest(nextCutRequest(worktreeDir, cohort), runInWorktree);
+          const output = await openReleaseRequest(
+            nextCutRequest(worktreeDir, cohort),
+            runInWorktree,
+          );
+          warnAboutUntaggedCut(parseMixedOutput(output ?? ''));
         } catch (error) {
           core.warning(
             `open-next-cut failed after the release was published: ${error instanceof Error ? error.message : String(error)}`,

@@ -1,0 +1,17 @@
+{
+  "active_cut_pr": null,
+  "command": "step open-release-request",
+  "command_logs": [
+    "skipped the release: the release cut of cohort `backend` on `release/backend/v1.1.0` is merged but not tagged (release commit 7624467c995acc964e223adf1bf374e3eeb21fe0), so a new cut would repeat or overwrite it. Fetch `release/backend/v1.1.0`, run `monochange step tag-release --from 7624467c995acc964e223adf1bf374e3eeb21fe0`, and publish the release before cutting again. To drop this release instead, delete `release/backend/v1.1.0` on `origin`"
+  ],
+  "dry_run": false,
+  "release_request": null,
+  "release_request_result": "skipped OpenReleaseRequest: a merged release cut is not tagged yet",
+  "untagged_cut": {
+    "branch": "release/backend/v1.1.0",
+    "cohort": "backend",
+    "commit": "7624467c995acc964e223adf1bf374e3eeb21fe0",
+    "next_command": "monochange step tag-release --from 7624467c995acc964e223adf1bf374e3eeb21fe0",
+    "tags": ["api/v1.1.0", "worker/v1.1.0"]
+  }
+}

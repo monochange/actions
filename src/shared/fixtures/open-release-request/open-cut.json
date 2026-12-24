@@ -1,0 +1,33 @@
+{
+  "active_cut_pr": {
+    "base_branch": "release/v1.1.0",
+    "body": "<!-- monochange:cut-status:start -->\n> **Frozen release cut `v1.1.0`** from `main` (`17f6b49`) — up to date with `main`.\n> Merge this PR once checks pass to tag and publish immediately without pausing `main`.\n<!-- monochange:cut-status:end -->\n\n## Prepared release\n\n- command: `step open-release-request`\n- package `api` -> `api/v1.1.0`\n- group `sdk` -> `v1.1.0`\n- package `web` -> `web/v2.0.1`\n- package `worker` -> `worker/v1.1.0`\n\n## Release notes\n\n### api 1.1.0\n\n### Features\n\n- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [17f6b49](https://github.com/acme/cohorts/commit/17f6b49074a48639d8557cde1f9c9e7142a099b3)\n\n### sdk 1.1.0\n\nGrouped release for `sdk`.\n\n### Features\n\n- **Retry failed requests.** Clients retry a failed request once.\n  _Owner:_ Test User · _Introduced in:_ [17f6b49](https://github.com/acme/cohorts/commit/17f6b49074a48639d8557cde1f9c9e7142a099b3)\n\n### web 2.0.1\n\n### Fixes\n\n- **Follow the system color scheme.** The app switches to dark mode with the operating system.\n  _Owner:_ Test User · _Introduced in:_ [17f6b49](https://github.com/acme/cohorts/commit/17f6b49074a48639d8557cde1f9c9e7142a099b3)\n\n### worker 1.1.0\n\n### Features\n\n- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [17f6b49](https://github.com/acme/cohorts/commit/17f6b49074a48639d8557cde1f9c9e7142a099b3)\n\n## Changed files\n\n- CHANGELOG-sdk.md\n- crates/api/CHANGELOG.md\n- crates/api/Cargo.toml\n- crates/sdk-core/Cargo.toml\n- crates/worker/CHANGELOG.md\n- crates/worker/Cargo.toml\n- packages/sdk-js/package.json\n- packages/web/CHANGELOG.md\n- packages/web/package.json\n\n<!-- monochange:cut-meta:start {\"cut_id\":\"v1.1.0\",\"base_branch\":\"main\",\"cut_base_branch\":\"release/v1.1.0\",\"head_branch\":\"monochange/release/v1.1.0\",\"cut_base_commit\":\"17f6b49074a48639d8557cde1f9c9e7142a099b3\",\"targets\":[\"api@1.1.0\",\"sdk@1.1.0\",\"web@2.0.1\",\"worker@1.1.0\"]} monochange:cut-meta:end -->",
+    "head_branch": "monochange/release/v1.1.0",
+    "head_sha": "cebb89efd3edd9c8ec3f79f49c423b375ea05406",
+    "number": 1,
+    "title": "chore(release): prepare release v1.1.0",
+    "url": "https://github.com/acme/cohorts/pull/1"
+  },
+  "command": "step open-release-request",
+  "command_logs": [
+    "sticky cut PR #1 (`monochange/release/v1.1.0` -> `release/v1.1.0`) is already open; skipping re-cut and updating status banner only"
+  ],
+  "dry_run": false,
+  "release_request": {
+    "auto_merge": false,
+    "base_branch": "release/v1.1.0",
+    "body": "<!-- monochange:cut-status:start -->\n> **Frozen release cut `v1.1.0`** from `main` (`17f6b49`) — up to date with `main`.\n> Merge this PR once checks pass to tag and publish immediately without pausing `main`.\n<!-- monochange:cut-status:end -->\n\n## Prepared release\n\n- command: `step open-release-request`\n- package `api` -> `api/v1.1.0`\n- group `sdk` -> `v1.1.0`\n- package `web` -> `web/v2.0.1`\n- package `worker` -> `worker/v1.1.0`\n\n## Release notes\n\n### api 1.1.0\n\n### Features\n\n- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [17f6b49](https://github.com/acme/cohorts/commit/17f6b49074a48639d8557cde1f9c9e7142a099b3)\n\n### sdk 1.1.0\n\nGrouped release for `sdk`.\n\n### Features\n\n- **Retry failed requests.** Clients retry a failed request once.\n  _Owner:_ Test User · _Introduced in:_ [17f6b49](https://github.com/acme/cohorts/commit/17f6b49074a48639d8557cde1f9c9e7142a099b3)\n\n### web 2.0.1\n\n### Fixes\n\n- **Follow the system color scheme.** The app switches to dark mode with the operating system.\n  _Owner:_ Test User · _Introduced in:_ [17f6b49](https://github.com/acme/cohorts/commit/17f6b49074a48639d8557cde1f9c9e7142a099b3)\n\n### worker 1.1.0\n\n### Features\n\n- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [17f6b49](https://github.com/acme/cohorts/commit/17f6b49074a48639d8557cde1f9c9e7142a099b3)\n\n## Changed files\n\n- CHANGELOG-sdk.md\n- crates/api/CHANGELOG.md\n- crates/api/Cargo.toml\n- crates/sdk-core/Cargo.toml\n- crates/worker/CHANGELOG.md\n- crates/worker/Cargo.toml\n- packages/sdk-js/package.json\n- packages/web/CHANGELOG.md\n- packages/web/package.json\n\n<!-- monochange:cut-meta:start {\"cut_id\":\"v1.1.0\",\"base_branch\":\"main\",\"cut_base_branch\":\"release/v1.1.0\",\"head_branch\":\"monochange/release/v1.1.0\",\"cut_base_commit\":\"17f6b49074a48639d8557cde1f9c9e7142a099b3\",\"targets\":[\"api@1.1.0\",\"sdk@1.1.0\",\"web@2.0.1\",\"worker@1.1.0\"]} monochange:cut-meta:end -->",
+    "commit_message": {
+      "body": null,
+      "subject": "chore(release): prepare release v1.1.0"
+    },
+    "head_branch": "monochange/release/v1.1.0",
+    "labels": ["release"],
+    "owner": "acme",
+    "provider": "github",
+    "repo": "cohorts",
+    "repository": "acme/cohorts",
+    "title": "chore(release): prepare release v1.1.0"
+  },
+  "release_request_result": "acme/cohorts #1 (updated banner) via github"
+}

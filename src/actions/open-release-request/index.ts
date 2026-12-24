@@ -3,6 +3,7 @@ import * as core from '@actions/core';
 import { execRequired } from '../../shared/exec';
 import { isRecord, parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
+import { readReleaseRequestOutputs, warnAboutUntaggedCut } from '../../shared/release-request';
 
 function input(name: string, fallback = ''): string {
   return core.getInput(name).trim() || fallback;
@@ -10,14 +11,6 @@ function input(name: string, fallback = ''): string {
 
 function bool(name: string): boolean {
   return ['true', '1', 'yes', 'on'].includes(input(name).toLowerCase());
-}
-
-function outputValue(value: unknown): string {
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-    return String(value);
-  }
-
-  return '';
 }
 
 export async function runOpenReleaseRequest(): Promise<void> {
@@ -55,10 +48,10 @@ export async function runOpenReleaseRequest(): Promise<void> {
   });
   const mixed = parseMixedOutput(stdout);
   const parsed = isRecord(mixed) ? mixed : undefined;
-  core.setOutput('result', 'success');
+  core.setOutput('result', warnAboutUntaggedCut(parsed) ? 'skipped' : 'success');
   core.setOutput('json', JSON.stringify(parsed ?? null));
-  core.setOutput('head-branch', outputValue(parsed?.headBranch));
-  core.setOutput('base-branch', outputValue(parsed?.baseBranch));
-  core.setOutput('release-request-number', outputValue(parsed?.number));
-  core.setOutput('release-request-url', outputValue(parsed?.url));
+
+  for (const [name, value] of Object.entries(readReleaseRequestOutputs(parsed))) {
+    core.setOutput(name, value);
+  }
 }

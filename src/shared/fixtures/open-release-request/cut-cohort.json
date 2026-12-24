@@ -1,0 +1,272 @@
+{
+  "issue_comments": [],
+  "manifest": {
+    "changed_files": [
+      "crates/api/CHANGELOG.md",
+      "crates/api/Cargo.toml",
+      "crates/worker/CHANGELOG.md",
+      "crates/worker/Cargo.toml"
+    ],
+    "changelogs": [
+      {
+        "format": "monochange",
+        "notes": {
+          "sections": [
+            {
+              "collapsed": false,
+              "entries": [
+                "- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [a6417b0](https://github.com/acme/cohorts/commit/a6417b092b25d3db1c482e90791a45a56255452d)"
+              ],
+              "title": "Features"
+            }
+          ],
+          "summary": [],
+          "title": "api [1.1.0](https://github.com/acme/cohorts/releases/tag/api/v1.1.0) (2026-09-10)"
+        },
+        "output": "default",
+        "owner_id": "api",
+        "owner_kind": "package",
+        "path": "crates/api/CHANGELOG.md",
+        "rendered": "## api [1.1.0](https://github.com/acme/cohorts/releases/tag/api/v1.1.0) (2026-09-10)\n\n### Features\n\n- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [a6417b0](https://github.com/acme/cohorts/commit/a6417b092b25d3db1c482e90791a45a56255452d)",
+        "stream": "default"
+      },
+      {
+        "format": "monochange",
+        "notes": {
+          "sections": [
+            {
+              "collapsed": false,
+              "entries": [
+                "- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [a6417b0](https://github.com/acme/cohorts/commit/a6417b092b25d3db1c482e90791a45a56255452d)"
+              ],
+              "title": "Features"
+            }
+          ],
+          "summary": [],
+          "title": "worker [1.1.0](https://github.com/acme/cohorts/releases/tag/worker/v1.1.0) (2026-09-10)"
+        },
+        "output": "default",
+        "owner_id": "worker",
+        "owner_kind": "package",
+        "path": "crates/worker/CHANGELOG.md",
+        "rendered": "## worker [1.1.0](https://github.com/acme/cohorts/releases/tag/worker/v1.1.0) (2026-09-10)\n\n### Features\n\n- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [a6417b0](https://github.com/acme/cohorts/commit/a6417b092b25d3db1c482e90791a45a56255452d)",
+        "stream": "default"
+      }
+    ],
+    "changesets": [
+      {
+        "context": {
+          "capabilities": {
+            "actor_profiles": true,
+            "commit_web_urls": true,
+            "issue_comments": true,
+            "related_issues": true,
+            "review_request_lookup": true
+          },
+          "host": "github.com",
+          "introduced": {
+            "actor": {
+              "display_name": "Test User",
+              "host": "github.com",
+              "id": null,
+              "login": null,
+              "provider": "github",
+              "source": "commit_author",
+              "url": null
+            },
+            "commit": {
+              "author_email": "test@example.com",
+              "author_name": "Test User",
+              "authored_at": "2026-12-24T10:48:59Z",
+              "committed_at": "2026-12-24T10:48:59Z",
+              "host": "github.com",
+              "provider": "github",
+              "sha": "a6417b092b25d3db1c482e90791a45a56255452d",
+              "short_sha": "a6417b0",
+              "url": "https://github.com/acme/cohorts/commit/a6417b092b25d3db1c482e90791a45a56255452d"
+            },
+            "review_request": null
+          },
+          "last_updated": {
+            "actor": {
+              "display_name": "Test User",
+              "host": "github.com",
+              "id": null,
+              "login": null,
+              "provider": "github",
+              "source": "commit_author",
+              "url": null
+            },
+            "commit": {
+              "author_email": "test@example.com",
+              "author_name": "Test User",
+              "authored_at": "2026-12-24T10:48:59Z",
+              "committed_at": "2026-12-24T10:48:59Z",
+              "host": "github.com",
+              "provider": "github",
+              "sha": "a6417b092b25d3db1c482e90791a45a56255452d",
+              "short_sha": "a6417b0",
+              "url": "https://github.com/acme/cohorts/commit/a6417b092b25d3db1c482e90791a45a56255452d"
+            },
+            "review_request": null
+          },
+          "provider": "github",
+          "related_issues": []
+        },
+        "details": "The API now hands slow jobs to the worker.",
+        "path": ".changeset/backend-queue.md",
+        "summary": "Process jobs in the background",
+        "targets": [
+          {
+            "bump": "minor",
+            "change_type": "minor",
+            "evidence_refs": [],
+            "id": "api",
+            "kind": "package",
+            "origin": "direct-change"
+          },
+          {
+            "bump": "minor",
+            "change_type": "minor",
+            "evidence_refs": [],
+            "id": "worker",
+            "kind": "package",
+            "origin": "direct-change"
+          }
+        ]
+      }
+    ],
+    "cohort": "backend",
+    "command": "step open-release-request",
+    "deleted_changesets": [".changeset/backend-queue.md"],
+    "dry_run": false,
+    "group_version": null,
+    "package_publications": [
+      {
+        "ecosystem": "cargo",
+        "mode": "builtin",
+        "package": "api",
+        "registry": "crates_io",
+        "trusted_publishing": {
+          "enabled": true,
+          "environment": null,
+          "mode": "required",
+          "repository": null,
+          "workflow": null
+        },
+        "version": "1.1.0"
+      },
+      {
+        "ecosystem": "cargo",
+        "mode": "builtin",
+        "package": "worker",
+        "registry": "crates_io",
+        "trusted_publishing": {
+          "enabled": true,
+          "environment": null,
+          "mode": "required",
+          "repository": null,
+          "workflow": null
+        },
+        "version": "1.1.0"
+      }
+    ],
+    "plan": {
+      "compatibility_evidence": [],
+      "decisions": [
+        {
+          "bump": "minor",
+          "package": "cargo:crates/api/Cargo.toml",
+          "planned_version": "1.1.0",
+          "reasons": ["Process jobs in the background"],
+          "trigger": "direct-change",
+          "upstream_sources": ["cargo:crates/api/Cargo.toml"]
+        },
+        {
+          "bump": "none",
+          "package": "cargo:crates/sdk-core/Cargo.toml",
+          "planned_version": null,
+          "reasons": [],
+          "trigger": "none",
+          "upstream_sources": []
+        },
+        {
+          "bump": "minor",
+          "package": "cargo:crates/worker/Cargo.toml",
+          "planned_version": "1.1.0",
+          "reasons": ["Process jobs in the background"],
+          "trigger": "direct-change",
+          "upstream_sources": ["cargo:crates/worker/Cargo.toml"]
+        },
+        {
+          "bump": "none",
+          "package": "npm:packages/sdk-js/package.json",
+          "planned_version": null,
+          "reasons": [],
+          "trigger": "none",
+          "upstream_sources": []
+        },
+        {
+          "bump": "none",
+          "package": "npm:packages/web/package.json",
+          "planned_version": null,
+          "reasons": [],
+          "trigger": "none",
+          "upstream_sources": []
+        }
+      ],
+      "groups": [],
+      "unresolved_items": [],
+      "warnings": [],
+      "workspace_root": "."
+    },
+    "release_targets": [
+      {
+        "id": "api",
+        "kind": "package",
+        "members": ["api"],
+        "release": true,
+        "rendered_changelog_title": "api [1.1.0](https://github.com/acme/cohorts/releases/tag/api/v1.1.0) (2026-09-10)",
+        "rendered_title": "api v1.1.0 (2026-09-10)",
+        "tag": true,
+        "tag_name": "api/v1.1.0",
+        "version": "1.1.0",
+        "version_format": "namespaced"
+      },
+      {
+        "id": "worker",
+        "kind": "package",
+        "members": ["worker"],
+        "release": true,
+        "rendered_changelog_title": "worker [1.1.0](https://github.com/acme/cohorts/releases/tag/worker/v1.1.0) (2026-09-10)",
+        "rendered_title": "worker v1.1.0 (2026-09-10)",
+        "tag": true,
+        "tag_name": "worker/v1.1.0",
+        "version": "1.1.0",
+        "version_format": "namespaced"
+      }
+    ],
+    "released_packages": ["api", "worker"],
+    "version": "1.1.0"
+  },
+  "package_publish": null,
+  "publish_rate_limits": null,
+  "release_commit": null,
+  "release_request": {
+    "auto_merge": false,
+    "base_branch": "release/backend/v1.1.0",
+    "body": "<!-- monochange:cut-status:start -->\n> **Frozen release cut `v1.1.0`** from `main` (`a6417b0`) — up to date with `main`.\n> Merge this PR once checks pass to tag and publish immediately without pausing `main`.\n<!-- monochange:cut-status:end -->\n\n## Prepared release\n\n- cohort: `backend`\n- command: `step open-release-request`\n- package `api` -> `api/v1.1.0`\n- package `worker` -> `worker/v1.1.0`\n\n## Release notes\n\n### api 1.1.0\n\n### Features\n\n- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [a6417b0](https://github.com/acme/cohorts/commit/a6417b092b25d3db1c482e90791a45a56255452d)\n\n### worker 1.1.0\n\n### Features\n\n- **Process jobs in the background.** The API now hands slow jobs to the worker.\n  _Owner:_ Test User · _Introduced in:_ [a6417b0](https://github.com/acme/cohorts/commit/a6417b092b25d3db1c482e90791a45a56255452d)\n\n## Changed files\n\n- crates/api/CHANGELOG.md\n- crates/api/Cargo.toml\n- crates/worker/CHANGELOG.md\n- crates/worker/Cargo.toml\n\n<!-- monochange:cohort-meta {\"cohort\":\"backend\",\"changesets\":\"v1:4c58ec53821189291bea3ea9be23894f12e196a9c3c9e81819d107cca836a9d5\",\"writes\":\"v1:6abdd4ae6d3ea7a1dba4b6efefea18f3a7b081e3ab418e0346516435dabd7966\"} -->\n\n<!-- monochange:cut-meta:start {\"cut_id\":\"v1.1.0\",\"base_branch\":\"main\",\"cut_base_branch\":\"release/backend/v1.1.0\",\"head_branch\":\"monochange/release/backend/v1.1.0\",\"cut_base_commit\":\"a6417b092b25d3db1c482e90791a45a56255452d\",\"targets\":[\"api@1.1.0\",\"worker@1.1.0\"],\"cohort\":\"backend\"} monochange:cut-meta:end -->",
+    "commit_message": {
+      "body": "Prepare release.\n\n- release targets: api (1.1.0), worker (1.1.0)\n- released packages: api, worker\n- updated changelogs: crates/api/CHANGELOG.md, crates/worker/CHANGELOG.md\n- deleted changesets: .changeset/backend-queue.md",
+      "subject": "chore(release): backend v1.1.0"
+    },
+    "head_branch": "monochange/release/backend/v1.1.0",
+    "labels": ["release", "release:backend"],
+    "owner": "acme",
+    "provider": "github",
+    "repo": "cohorts",
+    "repository": "acme/cohorts",
+    "title": "chore(release): backend v1.1.0"
+  },
+  "releases": []
+}

@@ -37,7 +37,7 @@ After a release PR merges, detect the release record, create tags, publish the p
 
 With `open-next-cut: true`, the action runs `monochange step prepare-release`, `commit-release`, and `open-release-request` in a temporary worktree of the default branch, the same way as [`release-pr`](../release-pr/README.md). It passes the cohort of the release that it just published, and leaves out `--cohort` if the release has none and the CLI doesn't support cohorts.
 
-An open frozen cut only gets a new status banner. Nothing left to release is a success. Any other failure is a warning, not a failed run, because the release is already published. Commits use your git identity, or `github-actions[bot]` if the runner has none.
+An open frozen cut only gets a new status banner. Nothing left to release is a success. If another cut is merged but not tagged yet, the action opens nothing and warns. Any other failure is a warning, not a failed run, because the release is already published. Commits use your git identity, or `github-actions[bot]` if the runner has none.
 
 ## Cohort filtering and deployment outputs
 

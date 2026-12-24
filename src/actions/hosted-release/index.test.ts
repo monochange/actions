@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as core from '@actions/core';
@@ -31,6 +33,12 @@ const RELEASE_REQUEST_JSON = JSON.stringify({
     repo: 'widgets',
   },
 });
+
+/** What a real monochange CLI printed after it skipped a release for an untagged cut. */
+const UNTAGGED_CUT_JSON = readFileSync(
+  new URL('../../shared/fixtures/open-release-request/untagged-cut.json', import.meta.url),
+  'utf8',
+);
 
 function setInputs(inputs: Record<string, string>): void {
   mockCore.getInput.mockImplementation((name: string) => inputs[name] ?? '');
@@ -164,6 +172,29 @@ describe('runHostedRelease', () => {
       }
     },
   );
+
+  it.each([
+    { inputs: {}, name: 'the built-in steps' },
+    { inputs: { 'release-command': 'release' }, name: 'a release command' },
+    { inputs: { 'dry-run': 'true' }, name: 'a dry-run' },
+  ])('skips when a merged cut has no tag yet with $name', async ({ inputs }) => {
+    setInputs({ 'github-token': 'gh-token', ...inputs });
+    mockResolve.mockResolvedValue({
+      command: 'monochange',
+      source: 'existing-monochange',
+      version: 'monochange 0.27.0',
+    });
+    mockExec.mockResolvedValue(UNTAGGED_CUT_JSON);
+
+    await runHostedRelease();
+
+    expect(mockExec).toHaveBeenCalledTimes(2);
+    expect(mockGithub.getOctokit).not.toHaveBeenCalled();
+    expect(outputs()).toEqual({ result: 'skipped' });
+    expect(mockCore.warning).toHaveBeenCalledWith(
+      expect.stringContaining('No release request was opened'),
+    );
+  });
 
   it('reports the planned release without contacting the hosted app in dry-run mode', async () => {
     vi.stubEnv('ACTIONS_ID_TOKEN_REQUEST_URL', '');
