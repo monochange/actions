@@ -1,0 +1,211 @@
+{
+  "issue_comments": [],
+  "manifest": {
+    "changed_files": ["packages/web/CHANGELOG.md", "packages/web/package.json"],
+    "changelogs": [
+      {
+        "format": "monochange",
+        "notes": {
+          "sections": [
+            {
+              "collapsed": false,
+              "entries": [
+                "- **Follow the system color scheme.** The app switches to dark mode with the operating system.\n  _Owner:_ Test User · _Introduced in:_ [0e91db0](https://github.com/acme/cohorts/commit/0e91db0a62fd307dfadab16773fc4587e607891f)"
+              ],
+              "title": "Fixes"
+            }
+          ],
+          "summary": [],
+          "title": "web [2.0.1](https://github.com/acme/cohorts/releases/tag/web/v2.0.1) (2026-09-10)"
+        },
+        "output": "default",
+        "owner_id": "web",
+        "owner_kind": "package",
+        "path": "packages/web/CHANGELOG.md",
+        "rendered": "## web [2.0.1](https://github.com/acme/cohorts/releases/tag/web/v2.0.1) (2026-09-10)\n\n### Fixes\n\n- **Follow the system color scheme.** The app switches to dark mode with the operating system.\n  _Owner:_ Test User · _Introduced in:_ [0e91db0](https://github.com/acme/cohorts/commit/0e91db0a62fd307dfadab16773fc4587e607891f)",
+        "stream": "default"
+      }
+    ],
+    "changesets": [
+      {
+        "context": {
+          "capabilities": {
+            "actor_profiles": true,
+            "commit_web_urls": true,
+            "issue_comments": true,
+            "related_issues": true,
+            "review_request_lookup": true
+          },
+          "host": "github.com",
+          "introduced": {
+            "actor": {
+              "display_name": "Test User",
+              "host": "github.com",
+              "id": null,
+              "login": null,
+              "provider": "github",
+              "source": "commit_author",
+              "url": null
+            },
+            "commit": {
+              "author_email": "test@example.com",
+              "author_name": "Test User",
+              "authored_at": "2026-12-24T10:48:58Z",
+              "committed_at": "2026-12-24T10:48:58Z",
+              "host": "github.com",
+              "provider": "github",
+              "sha": "0e91db0a62fd307dfadab16773fc4587e607891f",
+              "short_sha": "0e91db0",
+              "url": "https://github.com/acme/cohorts/commit/0e91db0a62fd307dfadab16773fc4587e607891f"
+            },
+            "review_request": null
+          },
+          "last_updated": {
+            "actor": {
+              "display_name": "Test User",
+              "host": "github.com",
+              "id": null,
+              "login": null,
+              "provider": "github",
+              "source": "commit_author",
+              "url": null
+            },
+            "commit": {
+              "author_email": "test@example.com",
+              "author_name": "Test User",
+              "authored_at": "2026-12-24T10:48:58Z",
+              "committed_at": "2026-12-24T10:48:58Z",
+              "host": "github.com",
+              "provider": "github",
+              "sha": "0e91db0a62fd307dfadab16773fc4587e607891f",
+              "short_sha": "0e91db0",
+              "url": "https://github.com/acme/cohorts/commit/0e91db0a62fd307dfadab16773fc4587e607891f"
+            },
+            "review_request": null
+          },
+          "provider": "github",
+          "related_issues": []
+        },
+        "details": "The app switches to dark mode with the operating system.",
+        "path": ".changeset/frontend-dark-mode.md",
+        "summary": "Follow the system color scheme",
+        "targets": [
+          {
+            "bump": "patch",
+            "change_type": "patch",
+            "evidence_refs": [],
+            "id": "web",
+            "kind": "package",
+            "origin": "direct-change"
+          }
+        ]
+      }
+    ],
+    "cohort": "frontend",
+    "command": "step open-release-request",
+    "deleted_changesets": [".changeset/frontend-dark-mode.md"],
+    "dry_run": false,
+    "group_version": null,
+    "package_publications": [
+      {
+        "ecosystem": "npm",
+        "mode": "builtin",
+        "package": "web",
+        "registry": "npm",
+        "trusted_publishing": {
+          "enabled": true,
+          "environment": null,
+          "mode": "required",
+          "repository": null,
+          "workflow": null
+        },
+        "version": "2.0.1"
+      }
+    ],
+    "plan": {
+      "compatibility_evidence": [],
+      "decisions": [
+        {
+          "bump": "none",
+          "package": "cargo:crates/api/Cargo.toml",
+          "planned_version": null,
+          "reasons": [],
+          "trigger": "none",
+          "upstream_sources": []
+        },
+        {
+          "bump": "none",
+          "package": "cargo:crates/sdk-core/Cargo.toml",
+          "planned_version": null,
+          "reasons": [],
+          "trigger": "none",
+          "upstream_sources": []
+        },
+        {
+          "bump": "none",
+          "package": "cargo:crates/worker/Cargo.toml",
+          "planned_version": null,
+          "reasons": [],
+          "trigger": "none",
+          "upstream_sources": []
+        },
+        {
+          "bump": "none",
+          "package": "npm:packages/sdk-js/package.json",
+          "planned_version": null,
+          "reasons": [],
+          "trigger": "none",
+          "upstream_sources": []
+        },
+        {
+          "bump": "patch",
+          "package": "npm:packages/web/package.json",
+          "planned_version": "2.0.1",
+          "reasons": ["Follow the system color scheme"],
+          "trigger": "direct-change",
+          "upstream_sources": ["npm:packages/web/package.json"]
+        }
+      ],
+      "groups": [],
+      "unresolved_items": [],
+      "warnings": [],
+      "workspace_root": "."
+    },
+    "release_targets": [
+      {
+        "id": "web",
+        "kind": "package",
+        "members": ["web"],
+        "release": true,
+        "rendered_changelog_title": "web [2.0.1](https://github.com/acme/cohorts/releases/tag/web/v2.0.1) (2026-09-10)",
+        "rendered_title": "web v2.0.1 (2026-09-10)",
+        "tag": true,
+        "tag_name": "web/v2.0.1",
+        "version": "2.0.1",
+        "version_format": "namespaced"
+      }
+    ],
+    "released_packages": ["web"],
+    "version": "2.0.1"
+  },
+  "package_publish": null,
+  "publish_rate_limits": null,
+  "release_commit": null,
+  "release_request": {
+    "auto_merge": false,
+    "base_branch": "main",
+    "body": "## Prepared release\n\n- cohort: `frontend`\n- command: `step open-release-request`\n- package `web` -> `web/v2.0.1`\n\n## Release notes\n\n### web 2.0.1\n\n### Fixes\n\n- **Follow the system color scheme.** The app switches to dark mode with the operating system.\n  _Owner:_ Test User · _Introduced in:_ [0e91db0](https://github.com/acme/cohorts/commit/0e91db0a62fd307dfadab16773fc4587e607891f)\n\n## Changed files\n\n- packages/web/CHANGELOG.md\n- packages/web/package.json\n\n<!-- monochange:cohort-meta {\"cohort\":\"frontend\",\"changesets\":\"v1:911b5f225878795c14f77259b053c4be39d0ab3fe7ab906b6a297bbd96a2b5cf\",\"writes\":\"v1:50d978bb88bb37d56d244b0d3a45b61ba1775933d02e309cd836572894eada61\"} -->",
+    "commit_message": {
+      "body": "Prepare release.\n\n- release targets: web (2.0.1)\n- released packages: web\n- updated changelogs: packages/web/CHANGELOG.md\n- deleted changesets: .changeset/frontend-dark-mode.md",
+      "subject": "chore(release): prepare release (frontend)"
+    },
+    "head_branch": "monochange/release/frontend",
+    "labels": ["release", "release:frontend"],
+    "owner": "acme",
+    "provider": "github",
+    "repo": "cohorts",
+    "repository": "acme/cohorts",
+    "title": "chore(release): prepare release (frontend)"
+  },
+  "releases": []
+}

@@ -73,7 +73,10 @@ async function readBody(request: IncomingMessage): Promise<Record<string, unknow
 export class ScratchRepository {
   readonly directory = mkdtempSync(join(tmpdir(), 'monochange-actions-'));
   readonly remote = join(this.directory, 'origin.git');
-  /** Logs the arguments of every call and then runs the real CLI. */
+  /**
+   * Logs the arguments of every call and then runs the real CLI. The action only
+   * accepts an HTTPS app, so `MOCK_HOSTED_URL` sends hosted requests to the mock.
+   */
   readonly cli = join(this.directory, 'monochange');
   readonly pulls: PullRequest[] = [];
   /** Commits of `main` whose checks passed. Without any, a cut starts at `HEAD`. */
@@ -90,7 +93,11 @@ export class ScratchRepository {
     const repository = new ScratchRepository();
     writeFileSync(
       repository.cli,
-      `#!/bin/sh\necho "$*" >> '${repository.#calls}'\nexec '${cli}' "$@"\n`,
+      `#!/bin/sh
+echo "$*" >> '${repository.#calls}'
+export MONOCHANGE_HOSTED_URL="\${MOCK_HOSTED_URL:-$MONOCHANGE_HOSTED_URL}"
+exec '${cli}' "$@"
+`,
       { mode: 0o755 },
     );
     await repository.#serve();
@@ -270,6 +277,20 @@ export class ScratchRepository {
     });
   }
 
+  #open(base: unknown, head: unknown, { body, title }: Record<string, unknown>): PullRequest {
+    const pull = {
+      base: String(base),
+      body: String(body),
+      head: String(head),
+      number: this.pulls.length + 1,
+      state: 'open',
+      title: String(title),
+    };
+    this.pulls.push(pull);
+
+    return pull;
+  }
+
   #pull(number: number): PullRequest {
     const pull = this.pulls[number - 1];
 
@@ -286,7 +307,8 @@ export class ScratchRepository {
     const branch = (ref: string): Record<string, unknown> => ({
       ref,
       repo: { full_name: `${OWNER}/${REPO}` },
-      sha: branches[ref],
+      // The hosted app of the mock reports a commit, but creates no branch.
+      sha: branches[ref] ?? 'c0ffee',
     });
 
     return {
@@ -334,17 +356,15 @@ export class ScratchRepository {
     }
 
     if (path === '/pulls' && request.method === 'POST') {
-      const pull = {
-        base: String(body.base),
-        body: String(body.body),
-        head: String(body.head),
-        number: this.pulls.length + 1,
-        state: 'open',
-        title: String(body.title),
-      };
-      this.pulls.push(pull);
+      return this.#view(this.#open(body.base, body.head, body));
+    }
 
-      return this.#view(pull);
+    // The endpoint for requests with an OIDC token, which wraps the change request.
+    if (path === '/api/hosted_release_request' && isRecord(body.request)) {
+      const change = isRecord(body.request.request) ? body.request.request : {};
+      const pull = this.#open(change.base_branch, change.head_branch, change);
+
+      return { number: pull.number, operation: 'created' };
     }
 
     if (path === '/pulls') {
@@ -380,11 +400,13 @@ export class ScratchRepository {
       id: 1,
       message: 'initial',
       number: 7,
+      object: { sha: 'c0ffee' },
       operation: 'created',
       parents: [],
       sha: 'c0ffee',
       status: 'completed',
       tree: { sha: 'base-tree' },
+      value: 'oidc-token',
       verification: { reason: 'valid', verified: true },
       verified: true,
     };

@@ -1,10 +1,12 @@
 import * as core from '@actions/core';
 import * as github from '../../shared/github';
 
+import { parseCohortFilter, resolveResponseCohort } from '../../shared/cohort';
 import { execRequired } from '../../shared/exec';
 import { getBooleanInput, getOptionalInput } from '../../shared/inputs';
 import { isRecord, parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
+import { warnAboutUntaggedCut } from '../../shared/release-request';
 
 type Octokit = ReturnType<typeof github.getOctokit>;
 
@@ -39,6 +41,7 @@ export interface HostedReleaseInputs {
   dryRun: boolean;
   refresh: boolean;
   from: string;
+  cohort: string | undefined;
 }
 
 /** The release pull request monochange renders for the prepared release. */
@@ -47,10 +50,12 @@ export interface ReleaseRequestTarget {
   repo: string;
   headBranch: string;
   baseBranch: string;
+  cohort: string;
 }
 
 function readInputs(): HostedReleaseInputs {
   return {
+    cohort: parseCohortFilter(getOptionalInput('cohort') ?? ''),
     dryRun: getBooleanInput('dry-run'),
     from: getOptionalInput('from') ?? '',
     githubToken: getOptionalInput('github-token') ?? '',
@@ -141,7 +146,7 @@ function requiredString(record: Record<string, unknown>, key: string): string {
 }
 
 /** Read the release request target from `step open-release-request --format json` output. */
-export function parseReleaseRequestTarget(stdout: string): ReleaseRequestTarget {
+export function parseReleaseRequestTarget(stdout: string, cohort?: string): ReleaseRequestTarget {
   const parsed = parseMixedOutput(stdout);
   const request = isRecord(parsed) ? parsed.release_request : undefined;
 
@@ -153,6 +158,7 @@ export function parseReleaseRequestTarget(stdout: string): ReleaseRequestTarget 
 
   return {
     baseBranch: requiredString(request, 'base_branch'),
+    cohort: resolveResponseCohort(cohort, parsed),
     headBranch: requiredString(request, 'head_branch'),
     owner: requiredString(request, 'owner'),
     repo: requiredString(request, 'repo'),
@@ -231,6 +237,11 @@ async function inspectRelease(octokit: Octokit, target: ReleaseRequestTarget): P
   core.info(`Release commit ${sha} on ${headBranch} is verified by GitHub.`);
 }
 
+/** The arguments that select what every release step works on. */
+function selectionArgs({ cohort, from }: Pick<HostedReleaseInputs, 'cohort' | 'from'>): string[] {
+  return [...(from ? ['--from', from] : []), ...(cohort === undefined ? [] : ['--cohort', cohort])];
+}
+
 interface CliOptions {
   cwd: string;
   env: Record<string, string>;
@@ -251,7 +262,7 @@ async function runReleaseCommand(
     inputs.releaseCommand,
     ...(inputs.dryRun ? ['--dry-run'] : []),
     ...(inputs.refresh ? ['--refresh'] : []),
-    ...(inputs.from ? ['--from', inputs.from] : []),
+    ...selectionArgs(inputs),
   ];
 
   await runHostedStep(command, args, {
@@ -262,29 +273,34 @@ async function runReleaseCommand(
 
 /**
  * Report the release pull request branches from the prepared release that
- * the previous command saved, without contacting the hosted app.
+ * the previous command saved, without contacting the hosted app. Return
+ * `undefined` if the CLI skipped the release for an untagged cut.
  */
 async function reportReleaseTarget(
   command: string,
+  inputs: HostedReleaseInputs,
   options: CliOptions,
-  from = '',
-): Promise<ReleaseRequestTarget> {
-  const target = parseReleaseRequestTarget(
-    await runHostedStep(
-      command,
-      [
-        'step',
-        'open-release-request',
-        '--backend',
-        'hosted',
-        '--dry-run',
-        '--format',
-        'json',
-        ...(from ? ['--from', from] : []),
-      ],
-      options,
-    ),
+): Promise<ReleaseRequestTarget | undefined> {
+  const stdout = await runHostedStep(
+    command,
+    [
+      'step',
+      'open-release-request',
+      '--backend',
+      'hosted',
+      '--dry-run',
+      '--format',
+      'json',
+      ...selectionArgs(inputs),
+    ],
+    options,
   );
+
+  if (warnAboutUntaggedCut(parseMixedOutput(stdout))) {
+    return undefined;
+  }
+
+  const target = parseReleaseRequestTarget(stdout, inputs.cohort);
 
   core.setOutput('head-branch', target.headBranch);
   core.setOutput('base-branch', target.baseBranch);
@@ -296,7 +312,7 @@ async function reportReleaseTarget(
 async function publishWithBuiltInSteps(
   command: string,
   target: ReleaseRequestTarget,
-  options: CliOptions & { from: string; refresh: boolean },
+  options: CliOptions & Pick<HostedReleaseInputs, 'cohort' | 'from' | 'refresh'>,
 ): Promise<void> {
   // monochange 0.17 and 0.18 commit to `GITHUB_HEAD_REF` (falling back to the
   // triggering ref). Point it at the release branch so the bot commits there
@@ -311,7 +327,7 @@ async function publishWithBuiltInSteps(
       '--hosted-auth',
       'oidc',
       ...(options.refresh ? ['--refresh'] : []),
-      ...(options.from ? ['--from', options.from] : []),
+      ...selectionArgs(options),
     ],
     { ...options, env: { ...options.env, GITHUB_HEAD_REF: target.headBranch } },
   );
@@ -323,7 +339,7 @@ async function publishWithBuiltInSteps(
     '--format',
     'json',
     ...(options.refresh ? ['--refresh'] : []),
-    ...(options.from ? ['--from', options.from] : []),
+    ...selectionArgs(options),
   ];
   await runHostedStep(command, openArgs, options);
 }
@@ -370,11 +386,11 @@ export async function runHostedRelease(): Promise<void> {
     }),
   };
 
-  let target: ReleaseRequestTarget;
+  let target: ReleaseRequestTarget | undefined;
 
   if (inputs.releaseCommand) {
     await runReleaseCommand(monochange.command, inputs, options);
-    target = await reportReleaseTarget(monochange.command, options, inputs.from);
+    target = await reportReleaseTarget(monochange.command, inputs, options);
   } else {
     const prepareArgs = [
       'step',
@@ -382,18 +398,25 @@ export async function runHostedRelease(): Promise<void> {
       '--format',
       'json',
       ...(inputs.refresh ? ['--refresh'] : []),
-      ...(inputs.from ? ['--from', inputs.from] : []),
+      ...selectionArgs(inputs),
     ];
     await runHostedStep(monochange.command, prepareArgs, options);
-    target = await reportReleaseTarget(monochange.command, options, inputs.from);
+    target = await reportReleaseTarget(monochange.command, inputs, options);
 
-    if (!inputs.dryRun) {
+    if (target && !inputs.dryRun) {
       await publishWithBuiltInSteps(monochange.command, target, {
         ...options,
+        cohort: inputs.cohort,
         from: inputs.from,
         refresh: inputs.refresh,
       });
     }
+  }
+
+  if (!target) {
+    core.setOutput('result', 'skipped');
+
+    return;
   }
 
   if (inputs.dryRun) {
@@ -406,5 +429,6 @@ export async function runHostedRelease(): Promise<void> {
   }
 
   await inspectRelease(github.getOctokit(inputs.githubToken), target);
+  core.setOutput('cohort', target.cohort);
   core.setOutput('result', 'success');
 }

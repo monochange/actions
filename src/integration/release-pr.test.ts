@@ -62,6 +62,66 @@ describe.concurrent('release-pr with the real CLI', { timeout: 60_000 }, () => {
   });
 
   it.each([
+    { base: 'main', head: 'monochange/release/release', pullRequests: '' },
+    { base: 'release/app-v1.1.0', head: 'monochange/release/app-v1.1.0', pullRequests: CUT },
+  ])(
+    'reports the branches of the pull request into $base',
+    async ({ base, head, pullRequests }) => {
+      const repository = await scratch(config(pullRequests));
+
+      const result = await repository.action('release-pr', await repository.checkout());
+
+      expect(repository.pulls).toMatchObject([{ base, head }]);
+      expect(result.outputs).toMatchObject({
+        'base-branch': base,
+        'head-branch': head,
+        result: 'success',
+      });
+    },
+  );
+
+  it.for([
+    { inputs: {}, pullRequests: '', state: 'rolling release' },
+    { inputs: {}, pullRequests: CUT, state: 'new cut' },
+    { inputs: { refresh: 'true' }, pullRequests: CUT, state: 'refreshed cut' },
+  ])(
+    'reports the number and URL of a $state if the CLI prints them',
+    async ({ inputs, pullRequests }, { skip }) => {
+      const repository = await scratch(config(pullRequests));
+
+      if ('refresh' in inputs) {
+        await release(repository);
+      }
+
+      const result = await repository.action('release-pr', await repository.checkout(), { inputs });
+      const { release_request: request } = JSON.parse(String(result.outputs.json)) as {
+        release_request: Record<string, unknown>;
+      };
+      skip(!('number' in request), 'needs a CLI newer than 0.27.0');
+
+      expect(result.outputs).toMatchObject({
+        'release-request-number': '1',
+        'release-request-url': 'https://github.com/acme/widgets/pull/1',
+      });
+    },
+  );
+
+  it('reports the pull request of a cut that is already open', async () => {
+    const repository = await scratch(config(CUT));
+    await release(repository);
+
+    const result = await repository.action('release-pr', await repository.checkout());
+
+    expect(result.outputs).toMatchObject({
+      'base-branch': 'release/app-v1.1.0',
+      'head-branch': 'monochange/release/app-v1.1.0',
+      'release-request-number': '1',
+      'release-request-url': 'https://github.com/acme/widgets/pull/1',
+      result: 'success',
+    });
+  });
+
+  it.each([
     ['latest_green', CUT],
     ['head', CUT_FROM_HEAD],
   ])('only updates the banner of an open cut from %s', async (_source, pullRequests) => {

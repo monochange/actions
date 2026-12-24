@@ -1,0 +1,17 @@
+{
+  "$comment": "WRITTEN BY HAND, not printed by a CLI. It follows the contract for a CLI newer than 0.27.0, which adds `number` and `url` to `release_request`. Replace it with real output when that CLI exists.",
+  "manifest": {
+    "cohort": "frontend"
+  },
+  "release_request": {
+    "provider": "github",
+    "repository": "acme/cohorts",
+    "owner": "acme",
+    "repo": "cohorts",
+    "base_branch": "main",
+    "head_branch": "monochange/release/frontend",
+    "title": "chore(release): prepare release (frontend)",
+    "number": 42,
+    "url": "https://github.com/acme/cohorts/pull/42"
+  }
+}

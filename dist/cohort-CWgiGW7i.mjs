@@ -1,1 +1,0 @@
-const e=`default`,t=/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/,n=/* @__PURE__ */ new Set([`default`,`all`,`release`]);function r(e){return typeof e==`string`&&t.test(e)&&!n.has(e)}function i(e){if(e!==``){if(e==="default")return e;if(!r(e))throw Error("Malformed `cohort` input: expected a lowercase named cohort id or `default`.");return e}}export{r as n,i as r,e as t};

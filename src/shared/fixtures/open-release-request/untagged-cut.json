@@ -1,0 +1,16 @@
+{
+  "active_cut_pr": null,
+  "command": "step open-release-request",
+  "command_logs": [
+    "skipped the release: the release cut on `release/v1.1.0` is merged but not tagged (release commit cebb89efd3edd9c8ec3f79f49c423b375ea05406), so a new cut would repeat or overwrite it. Fetch `release/v1.1.0`, run `monochange step tag-release --from cebb89efd3edd9c8ec3f79f49c423b375ea05406`, and publish the release before cutting again. To drop this release instead, delete `release/v1.1.0` on `origin`"
+  ],
+  "dry_run": false,
+  "release_request": null,
+  "release_request_result": "skipped OpenReleaseRequest: a merged release cut is not tagged yet",
+  "untagged_cut": {
+    "branch": "release/v1.1.0",
+    "commit": "cebb89efd3edd9c8ec3f79f49c423b375ea05406",
+    "next_command": "monochange step tag-release --from cebb89efd3edd9c8ec3f79f49c423b375ea05406",
+    "tags": ["api/v1.1.0", "v1.1.0", "web/v2.0.1", "worker/v1.1.0"]
+  }
+}

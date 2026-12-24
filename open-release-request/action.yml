@@ -44,21 +44,17 @@ inputs:
     required: false
 outputs:
   result:
-    description: 'Action result.'
+    description: 'success, skipped when a merged cut has no tag yet, dry-run, or failed.'
+  head-branch:
+    description: 'Release PR head branch.'
+  base-branch:
+    description: 'Release PR base branch.'
+  release-request-number:
+    description: 'PR number. With monochange 0.27.0 or older, only set for a frozen cut that was already open.'
+  release-request-url:
+    description: 'PR URL. With monochange 0.27.0 or older, only set for a frozen cut that was already open.'
   json:
     description: 'JSON output.'
-  summary:
-    description: 'Text summary.'
-  has-release-record:
-    description: 'Whether a release record exists.'
-  tags:
-    description: 'Release tags map.'
-  tag:
-    description: 'Selected release tag.'
-  ready:
-    description: 'Publish readiness result.'
-  output-path:
-    description: 'Output artifact path.'
 runs:
   using: node24
   main: ../dist/index.mjs

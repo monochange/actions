@@ -38,13 +38,19 @@ inputs:
     description: 'Optional base git ref or commit SHA to cut from.'
     required: false
     default: ''
+  cohort:
+    description: 'Optional release cohort selector (a lowercase named cohort id or `default`) forwarded as `--cohort <id>` to every release step or to release-command. Required in a repository with cohorts. Requires a cohort-capable CLI. Malformed or reserved values fail before CLI setup.'
+    required: false
+    default: ''
 outputs:
   result:
-    description: 'success, dry-run, or failed.'
+    description: 'success, skipped when a merged cut has no tag yet, dry-run, or failed.'
   head-branch:
     description: 'Release pull request head branch.'
   base-branch:
     description: 'Release pull request base branch.'
+  cohort:
+    description: 'Release cohort from the explicit selector or authoritative CLI response. Empty when omitted without a response cohort, when skipped, on dry-run, or when the run fails.'
   commit-sha:
     description: 'Release commit SHA on the head branch.'
   verified:

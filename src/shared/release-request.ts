@@ -24,6 +24,14 @@ export interface ReleaseRequestOptions {
   refresh: boolean;
 }
 
+/** The outputs that describe a release request. A value the CLI doesn't report is empty. */
+export interface ReleaseRequestOutputs {
+  'base-branch': string;
+  'head-branch': string;
+  'release-request-number': string;
+  'release-request-url': string;
+}
+
 /** Run the monochange CLI in `cwd` and return its standard output. */
 export type RunCli = (args: string[]) => Promise<string>;
 
@@ -31,6 +39,52 @@ type StepName = 'commit-release' | 'open-release-request' | 'prepare-release';
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function outputValue(value: unknown): string {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+}
+
+/**
+ * Read the outputs from the JSON of `open-release-request`.
+ *
+ * Up to version 0.27.0, the CLI reports the number and URL only for a frozen cut
+ * that was already open, not for a pull request that it just created or updated.
+ */
+export function readReleaseRequestOutputs(response: unknown): ReleaseRequestOutputs {
+  const { active_cut_pr: activeCut, release_request: request } = isRecord(response) ? response : {};
+  const opened = isRecord(request) ? request : {};
+  const cut = isRecord(request) && isRecord(activeCut) ? activeCut : {};
+
+  return {
+    'base-branch': outputValue(opened.base_branch),
+    'head-branch': outputValue(opened.head_branch),
+    'release-request-number': outputValue(opened.number ?? cut.number),
+    'release-request-url': outputValue(opened.url ?? cut.url),
+  };
+}
+
+/**
+ * The merged cut that still needs its tag. The CLI then skips every release step
+ * and succeeds, but it opens no pull request.
+ */
+function readUntaggedCut(response: unknown): Record<string, unknown> | undefined {
+  return isRecord(response) && isRecord(response.untagged_cut) ? response.untagged_cut : undefined;
+}
+
+/** Warn if the CLI skipped the release for an untagged cut, and return whether it did. */
+export function warnAboutUntaggedCut(response: unknown): boolean {
+  const cut = readUntaggedCut(response);
+
+  if (!cut) {
+    return false;
+  }
+
+  core.warning(
+    `No release request was opened: the release cut on \`${outputValue(cut.branch)}\` is merged but not tagged. Run \`${outputValue(cut.next_command)}\` and publish the release before cutting again.`,
+  );
+
+  return true;
 }
 
 function stepArgs(step: StepName, options: ReleaseRequestOptions, format = 'json'): string[] {
@@ -119,7 +173,11 @@ async function isFrozenCutOpen(options: ReleaseRequestOptions, run: RunCli): Pro
  * checked out, and `commit-release` reads the one of `base`. The CLI rejects
  * the release if they differ. Preparing from `base` itself saves the right one.
  */
-async function recutFrom(base: string, options: ReleaseRequestOptions, run: RunCli): Promise<void> {
+async function recutFrom(
+  base: string,
+  options: ReleaseRequestOptions,
+  run: RunCli,
+): Promise<string> {
   const { cwd } = options;
   const recut = { ...options, from: base };
   core.info(`The configuration at ${base} differs from the checkout. Preparing the cut again.`);
@@ -141,11 +199,17 @@ async function recutFrom(base: string, options: ReleaseRequestOptions, run: RunC
     }
   }
 
-  await run(stepArgs('commit-release', recut));
+  return run(stepArgs('commit-release', recut));
 }
 
-/** Prepare and commit the release. Return `false` if there is nothing to release. */
-async function prepareAndCommit(options: ReleaseRequestOptions, run: RunCli): Promise<boolean> {
+/**
+ * Prepare and commit the release, and return the output of `commit-release`.
+ * Return `undefined` if there is nothing to release.
+ */
+async function prepareAndCommit(
+  options: ReleaseRequestOptions,
+  run: RunCli,
+): Promise<string | undefined> {
   const head = await resolveCommit('HEAD', options.cwd);
 
   try {
@@ -156,14 +220,14 @@ async function prepareAndCommit(options: ReleaseRequestOptions, run: RunCli): Pr
     if (NOTHING_TO_RELEASE.test(message)) {
       core.info(`Nothing to release: ${message}`);
 
-      return false;
+      return undefined;
     }
 
     throw error;
   }
 
   try {
-    await run(stepArgs('commit-release', options));
+    return await run(stepArgs('commit-release', options));
   } catch (error) {
     const base = await resolveCommit('HEAD', options.cwd);
 
@@ -171,15 +235,13 @@ async function prepareAndCommit(options: ReleaseRequestOptions, run: RunCli): Pr
       throw error;
     }
 
-    await recutFrom(base, options, run);
+    return recutFrom(base, options, run);
   }
-
-  return true;
 }
 
 /**
- * Prepare, commit, and open a release request, and return the output of
- * `open-release-request`. Return `undefined` if there is nothing to release.
+ * Prepare, commit, and open a release request, and return the output of the
+ * last step. Return `undefined` if there is nothing to release.
  *
  * An open frozen cut only gets a new banner unless `refresh` is set. A release
  * that an earlier step prepared is not prepared again, only committed, because
@@ -203,10 +265,14 @@ export async function openReleaseRequest(
     return run(open);
   }
 
-  if (await readPreparedRelease(resolved)) {
-    await run(stepArgs('commit-release', resolved));
-  } else if (!(await prepareAndCommit(resolved, run))) {
-    return undefined;
+  const committed = (await readPreparedRelease(resolved))
+    ? await run(stepArgs('commit-release', resolved))
+    : await prepareAndCommit(resolved, run);
+
+  // `commit-release` always prints JSON, unlike `open-release-request`, so a
+  // skipped release is recognized for every `format`.
+  if (committed === undefined || readUntaggedCut(parseMixedOutput(committed))) {
+    return committed;
   }
 
   return run(open);

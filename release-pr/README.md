@@ -19,6 +19,7 @@ The action runs `monochange step prepare-release`, `commit-release`, and `open-r
 
 - **An open frozen cut** only gets a new status banner, unless you refresh it. The action checks for one before it prepares anything.
 - **Nothing to release** is a success with `result: skipped`.
+- **A frozen cut that is merged but not tagged yet** also gives `result: skipped`, with a warning and an `untagged_cut` object in the `json` output. No pull request is opened. A run with `refresh` or `from` fails instead, because it asks for a new cut.
 - **A release that an earlier step prepared** with `monochange step prepare-release` in the same checkout is used as it is. The action finds it through the file that monochange saves for it in `.monochange/local/`, and only commits and opens it. If the checkout changed after that, the action fails and doesn't prepare the release again. A `--dry-run` preview doesn't count as prepared.
 - **A cut from an older commit** uses the `monochange.toml` of that commit. The action fails if that file doesn't use `strategy = "cut"` yet.
 - **Commits** use your git identity. The action uses `github-actions[bot]` for the parts that neither the git configuration nor `GIT_AUTHOR_*` and `GIT_COMMITTER_*` set. It never changes the git configuration.
@@ -42,7 +43,7 @@ If capability cannot be confirmed or required options are missing, the action fa
 | Input                         | Required | Default    | Description                                                                                                               |
 | ----------------------------- | -------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `setup-monochange`            | no       | `true`     | How to resolve monochange                                                                                                 |
-| `format`                      | no       | `json`     | Output format                                                                                                             |
+| `format`                      | no       | `json`     | Output format. The outputs that describe the PR need `json`                                                               |
 | `dry-run`                     | no       | `false`    | Show without creating                                                                                                     |
 | `github-token`                | no       | —          | GitHub token for PR creation                                                                                              |
 | `working-directory`           | no       | `.`        | Working directory                                                                                                         |
@@ -58,11 +59,11 @@ If capability cannot be confirmed or required options are missing, the action fa
 
 | Output                   | Description                                                                                                                                  |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `result`                 | `success`, `skipped` when there is nothing to release, `dry-run`, or `failed`                                                                |
+| `result`                 | `success`, `skipped` when there is nothing to release or a merged cut has no tag yet, `dry-run`, or `failed`                                 |
 | `head-branch`            | Release PR head branch                                                                                                                       |
 | `base-branch`            | Release PR base branch                                                                                                                       |
-| `release-request-number` | PR number                                                                                                                                    |
-| `release-request-url`    | PR URL                                                                                                                                       |
+| `release-request-number` | PR number. A CLI newer than 0.27.0 reports it for every PR, and an older one only for a frozen cut that was already open                     |
+| `release-request-url`    | PR URL. Set together with `release-request-number`                                                                                           |
 | `cohort`                 | Explicit selector or authoritative CLI response cohort. Empty when skipped, on dry-run, on failure, or on omission without a response cohort |
 | `json`                   | Full JSON metadata                                                                                                                           |
 

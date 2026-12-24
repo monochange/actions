@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as core from '@actions/core';
@@ -6,20 +8,30 @@ import { runOpenReleaseRequest } from './index';
 
 vi.mock('@actions/core');
 vi.mock('../../shared/exec', () => ({ execRequired: vi.fn() }));
-vi.mock('../../shared/json', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  parseMixedOutput: vi.fn(),
-}));
 vi.mock('../../shared/monochange-cli', () => ({ resolveMonochange: vi.fn() }));
 
 import { execRequired } from '../../shared/exec';
-import { parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
 
 const mockCore = vi.mocked(core);
 const mockExec = vi.mocked(execRequired);
-const mockParse = vi.mocked(parseMixedOutput);
 const mockResolve = vi.mocked(resolveMonochange);
+
+/**
+ * What a real monochange CLI printed for `step open-release-request --format json`.
+ * The `handwritten-` files follow the contract of a CLI that doesn't exist yet.
+ */
+function cliOutput(name: string): string {
+  return readFileSync(
+    new URL(`../../shared/fixtures/open-release-request/${name}.json`, import.meta.url),
+    'utf8',
+  );
+}
+
+/** The last value of every output. */
+function outputs(): Record<string, unknown> {
+  return Object.fromEntries(mockCore.setOutput.mock.calls);
+}
 
 describe('runOpenReleaseRequest', () => {
   beforeEach(() => {
@@ -30,13 +42,7 @@ describe('runOpenReleaseRequest', () => {
       source: 'existing-monochange',
       version: '1.0.0',
     });
-    mockExec.mockResolvedValue('{"number":42}');
-    mockParse.mockReturnValue({
-      baseBranch: 'main',
-      headBranch: 'monochange/release/main',
-      number: 42,
-      url: 'https://github.com/monochange/actions/pull/42',
-    });
+    mockExec.mockResolvedValue(cliOutput('rolling'));
   });
 
   it('runs open-release-request and exposes outputs', async () => {
@@ -47,11 +53,55 @@ describe('runOpenReleaseRequest', () => {
       ['step', 'open-release-request', '--format', 'json'],
       { cwd: '.' },
     );
-    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
-    expect(mockCore.setOutput).toHaveBeenCalledWith('release-request-number', '42');
-    expect(mockCore.setOutput).toHaveBeenCalledWith(
-      'release-request-url',
-      'https://github.com/monochange/actions/pull/42',
+    expect(outputs()).toEqual({
+      'base-branch': 'main',
+      'head-branch': 'monochange/release/release',
+      json: JSON.stringify(JSON.parse(cliOutput('rolling'))),
+      'release-request-number': '',
+      'release-request-url': '',
+      result: 'success',
+    });
+  });
+
+  it('reads the pull request that a newer CLI just opened', async () => {
+    mockExec.mockResolvedValue(cliOutput('handwritten-new-request'));
+
+    await runOpenReleaseRequest();
+
+    expect(outputs()).toMatchObject({
+      'release-request-number': '42',
+      'release-request-url': 'https://github.com/acme/cohorts/pull/42',
+    });
+  });
+
+  it('reads the pull request of a cut that is already open', async () => {
+    mockExec.mockResolvedValue(cliOutput('open-cut'));
+
+    await runOpenReleaseRequest();
+
+    expect(outputs()).toMatchObject({
+      'base-branch': 'release/v1.1.0',
+      'head-branch': 'monochange/release/v1.1.0',
+      'release-request-number': '1',
+      'release-request-url': 'https://github.com/acme/cohorts/pull/1',
+      result: 'success',
+    });
+  });
+
+  it('reports a skip when a merged cut has no tag yet', async () => {
+    mockExec.mockResolvedValue(cliOutput('untagged-cut'));
+
+    await runOpenReleaseRequest();
+
+    expect(outputs()).toMatchObject({
+      'base-branch': '',
+      'head-branch': '',
+      'release-request-number': '',
+      'release-request-url': '',
+      result: 'skipped',
+    });
+    expect(mockCore.warning).toHaveBeenCalledWith(
+      expect.stringContaining('No release request was opened'),
     );
   });
 
@@ -71,22 +121,13 @@ describe('runOpenReleaseRequest', () => {
   });
 
   it('outputs empty metadata when parsed output is not an object', async () => {
-    mockParse.mockReturnValue(undefined);
+    mockExec.mockResolvedValue('not json');
 
     await runOpenReleaseRequest();
 
     expect(mockCore.setOutput).toHaveBeenCalledWith('json', 'null');
     expect(mockCore.setOutput).toHaveBeenCalledWith('head-branch', '');
     expect(mockCore.setOutput).toHaveBeenCalledWith('release-request-number', '');
-  });
-
-  it('outputs boolean metadata values as strings', async () => {
-    mockParse.mockReturnValue({ baseBranch: true, headBranch: false, number: 7, url: 'url' });
-
-    await runOpenReleaseRequest();
-
-    expect(mockCore.setOutput).toHaveBeenCalledWith('base-branch', 'true');
-    expect(mockCore.setOutput).toHaveBeenCalledWith('head-branch', 'false');
   });
 
   it('masks the token and passes it only to the CLI', async () => {
