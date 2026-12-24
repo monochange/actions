@@ -4,6 +4,79 @@ All notable changes to this project will be documented in this file.
 
 This changelog is managed by [monochange](https://github.com/monochange/monochange).
 
+## [0.12.8](https://github.com/monochange/actions/releases/tag/v0.12.8) (2026-12-24)
+
+### 🚀 Feature
+
+#### Publish packages from post-merge-release
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #182](https://github.com/monochange/actions/pull/182)
+
+`post-merge-release` now accepts an opt-in `publish-packages` input (default `false`) that runs `monochange step publish-packages` after publishing the provider release and forwards the publish action's package selection and output flags.
+
+It also exposes `release-published` and `packages-published` outputs. `published` remains as a deprecated alias of `release-published`; switch workflows that read `published` to `release-published` for provider release status and use `packages-published` for registry package publication.
+
+#### Forward publish-packages inputs and honor fail-if-missing
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #182](https://github.com/monochange/actions/pull/182)
+
+`publish-packages` now forwards `package` as `--package`, supports and forwards `group` (`--group`) and `ecosystem` (`--ecosystem`), and wires `format`, `resume`, `all`, `stream-output`, and `output` to the matching CLI flags.
+
+`fail-if-missing` now inspects the release record: when no record exists it fails if `fail-if-missing` is true, and otherwise skips cleanly with `result: skipped`, `has-release-record: false`, `json: null`, and a summary. Malformed or unreadable records and other CLI failures still fail the action. Until the monochange CLI supports `--from` for this step, both the record check and publish-packages use `HEAD`; setting `ref` to a non-`HEAD` value emits a warning, so keep using `HEAD` for now.
+
+- **Add cohort filtering and cohort/tags outputs to post-merge-release.** post-merge-release now accepts an optional cohort filter and emits cohort and tags outputs from the inspected release record. A nonempty cohort input skips tagging and publishing before any write or publish command unless the record cohort matches; records without a cohort report `default`. Named cohort IDs must match `^[a-z0-9]+(?:[-_][a-z0-9]+)*$`, and `default` is allowed as a filter. `default`, `all`, and `release` are reserved in a record. Non-object records and malformed cohort values or filters fail before side effects. The tags output is the JSON map of tagged release target ids to tag names, omitting untagged targets. Skipped, dry-run, and failed runs emit an empty cohort and empty tag map so downstream deployment jobs can gate on result == success.
+  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #184](https://github.com/monochange/actions/pull/184)
+- **Add optional cohort PR selection and cohort output to merge.** The `merge` action now accepts an optional `cohort` input (a lowercase named cohort id or `default`) and emits a `cohort` output when authoritative rolling (`monochange:cohort-meta`), frozen cut (`monochange:cut-meta`), or matching combined cohort+cut PR metadata identifies the release cohort. Auto-detection now paginates across all open pull request pages targeting `base-branch`, enforces exact `head-branch-prefix` path-component matching for cohort selection, verifies explicit and event-derived pull requests against any supplied cohort selector before checks, hooks, or git operations (and again before the final fast-forward push), and fails closed on missing, invalid, ambiguous, or branch-mismatched metadata. Omitting `cohort` preserves legacy literal-prefix single-PR selection for unmarked release pull requests across all pages.
+  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #185](https://github.com/monochange/actions/pull/185)
+- **Add optional cohort selection and cohort output to release-pr.** The `release-pr` action now accepts an optional `cohort` selector (a lowercase named cohort id or `default`), validates and trims it using the shared selector rules, and forwards it as `--cohort <id>` to `monochange step open-release-request` including dry-run previews. Omitting `cohort` preserves the existing arguments and outputs. On success the new `cohort` output comes from the explicit selector or the authoritative CLI response, conflicting explicit responses fail, and dry-run or failed runs emit an empty value. Cohort selection requires a cohort-capable monochange CLI.
+  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #186](https://github.com/monochange/actions/pull/186)
+- **Scope authorized comment refreshes to the triggering pull request.** Authorized `release-pr` comment refreshes now target the triggering pull request number instead of using an unscoped refresh when the resolved monochange CLI supports `--pull-request` (and `--cohort` for an explicit cohort). Missing CLI capability fails with upgrade advice rather than falling back; legacy 0.26.0-style CLIs keep the unnumbered refresh only when no cohort is selected.
+  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #187](https://github.com/monochange/actions/pull/187)
+#### Release one cohort with hosted-release
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #189](https://github.com/monochange/actions/pull/189)
+
+`hosted-release` has a `cohort` input, with the same validation as in `release-pr`. It passes `--cohort <id>` to every release step or to your `release-command`, and reports the released cohort in the new `cohort` output. Before, the action always failed in a repository with cohorts, because monochange requires a cohort there.
+
+This needs a CLI that supports cohorts. Without the input, the action runs the same commands as before.
+
+### 🐛 Fixed
+
+- **Report net pull request severity and surface missing or understated breaking changesets for review.**
+  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #175](https://github.com/monochange/actions/pull/175)
+- **Deprecate target-branch in post-merge-release.** `post-merge-release` no longer forwards `--branch` to `monochange step release-record` or `monochange step tag-release`, because neither command accepts a branch option. The `target-branch` input is deprecated and ignored, and setting it emits a warning. Remove `target-branch` from workflows and rely on the inspected merge commit or `ref`.
+  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #182](https://github.com/monochange/actions/pull/182)
+- **Remove the unused publish-packages id input.** The `publish-packages` action's `id` input was never read and has no matching CLI flag, so it has been removed. Remove `id` from publish-packages workflows and use `package` or `group` instead.
+  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #182](https://github.com/monochange/actions/pull/182)
+- **Honor skip-labels in changeset-policy without an invalid flag.** `changeset-policy` no longer passes the unsupported `--skip-label` flag to `monochange step affected-packages`. It now evaluates `skip-labels` locally: when any `labels` entry is also in `skip-labels`, it sets `result: skipped` with a clear summary and does not run monochange. Otherwise it forwards only the pull request labels as `--label`; skip labels configured in `[changesets.affected].skip_labels` still apply inside monochange. No workflow input rename is needed.
+  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #182](https://github.com/monochange/actions/pull/182)
+- **Forward non-HEAD refs through publish-packages and post-merge-release.** Use the selected ref for release-record inspection and forward it as --from to publish-packages and as --from-ref to publish-release for non-HEAD refs. Preflight CLI flag support and checkout HEAD matching before tagging or publishing when package publishing is requested, failing with actionable upgrade/checkout guidance instead of falling back to HEAD, while preserving HEAD invocations and absent/synced record skips.
+  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #183](https://github.com/monochange/actions/pull/183)
+#### Prepare and commit releases in release-pr and open-next-cut
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #188](https://github.com/monochange/actions/pull/188)
+
+`release-pr` now runs `prepare-release` and `commit-release` before `open-release-request`, so it works on a fresh runner instead of failing with "requires a previous `PrepareRelease` step". `open-next-cut` in `post-merge-release` commits the release too, so its release record exists and the release can be tagged later. It also passes the cohort of the release that was just published.
+
+- An open frozen cut still only gets a new status banner unless you refresh it.
+- A release that an earlier step prepared in the same checkout isn't prepared again. It is now committed with its release record before its pull request is opened.
+- `release-pr` succeeds with `result: skipped` when there is nothing to release.
+- A failed `open-next-cut` is now a warning instead of a message that looks like an empty release.
+- Commits use `github-actions[bot]` when the runner has no git identity. A configured identity is never overridden.
+
+#### Read release request outputs from the JSON that monochange prints
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #189](https://github.com/monochange/actions/pull/189)
+
+`release-pr` and `open-release-request` read field names that monochange never prints, so `head-branch`, `base-branch`, `release-request-number`, and `release-request-url` were always empty. `release-pr` also left `cohort` empty when a `/refresh` comment ran without the `cohort` input.
+
+- `head-branch` and `base-branch` are now set for every release request, and `cohort` for every named cohort that is prepared.
+- `release-request-number` and `release-request-url` are set for a frozen cut that was already open. For a pull request that was just created or updated, they need a CLI newer than 0.27.0 and stay empty with an older one.
+- When a frozen cut is merged but not tagged yet, monochange skips the release. `release-pr`, `open-release-request`, and `hosted-release` now succeed with `result: skipped` and a warning. Before, the first two claimed `success` and `hosted-release` failed. `open-next-cut` in `post-merge-release` warns too.
+
+- **Declare the outputs that the release actions really set.** `open-release-request` now declares `head-branch`, `base-branch`, `release-request-number`, and `release-request-url`, and the root action declares the last two. It no longer declares `summary`, `has-release-record`, `tags`, `tag`, `ready`, and `output-path`, which it never set. `tag-release`, `release-record`, and `release-preview` also no longer declare outputs that were always empty.
+  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #189](https://github.com/monochange/actions/pull/189)
+
 ## [0.12.7](https://github.com/monochange/actions/releases/tag/v0.12.7) (2026-12-13)
 
 ### 🐛 Fixed
