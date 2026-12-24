@@ -1,0 +1,1685 @@
+{
+  "schema_version": "0.12",
+  "kind": "monochange.releaseRecord",
+  "created_at": "2026-12-24T12:10:34Z",
+  "command": "release",
+  "version": "0.12.8",
+  "versions": {
+    "actions": "0.12.8"
+  },
+  "release_targets": [
+    {
+      "id": "actions",
+      "kind": "package",
+      "version": "0.12.8",
+      "version_format": "primary",
+      "tag": true,
+      "release": true,
+      "tag_name": "v0.12.8",
+      "rendered_title": "v0.12.8 (2026-12-24)",
+      "rendered_changelog_title": "[0.12.8](https://github.com/monochange/actions/releases/tag/v0.12.8) (2026-12-24)",
+      "members": [
+        "actions"
+      ],
+      "floating_tags": [
+        "v{{ major }}.{{ minor }}",
+        "v{{ major }}"
+      ]
+    }
+  ],
+  "released_packages": [
+    "actions"
+  ],
+  "changed_files": [
+    "changelog.md",
+    "package.json"
+  ],
+  "package_publications": [],
+  "updated_changelogs": [
+    "changelog.md"
+  ],
+  "deleted_changesets": [
+    ".changeset/1797594707-actions.md",
+    ".changeset/1797855581-actions.md",
+    ".changeset/1797855582-actions.md",
+    ".changeset/1797855583-actions.md",
+    ".changeset/1797855584-actions.md",
+    ".changeset/1797855585-actions.md",
+    ".changeset/1797893667-actions.md",
+    ".changeset/1798059643-actions.md",
+    ".changeset/1798061713-actions.md",
+    ".changeset/1798064953-actions.md",
+    ".changeset/1798067968-actions.md",
+    ".changeset/1798087333-actions.md",
+    ".changeset/1798109000-actions.md",
+    ".changeset/1798110000-actions.md",
+    ".changeset/1798111000-actions.md"
+  ],
+  "changesets": [
+    {
+      "path": ".changeset/1797594707-actions.md",
+      "summary": "Report net pull request severity and surface missing or understated breaking changesets for review.",
+      "details": null,
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "patch",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "patch"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "d6670031664883a5db4e35f2c52c45b797f5359d",
+            "short_sha": "d667003",
+            "url": "https://github.com/monochange/actions/commit/d6670031664883a5db4e35f2c52c45b797f5359d",
+            "authored_at": "2026-12-18T11:57:36Z",
+            "committed_at": "2026-12-18T11:57:36Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#175",
+            "title": "feat: reconcile breaking changesets in classification reports",
+            "url": "https://github.com/monochange/actions/pull/175",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "d6670031664883a5db4e35f2c52c45b797f5359d",
+            "short_sha": "d667003",
+            "url": "https://github.com/monochange/actions/commit/d6670031664883a5db4e35f2c52c45b797f5359d",
+            "authored_at": "2026-12-18T11:57:36Z",
+            "committed_at": "2026-12-18T11:57:36Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#175",
+            "title": "feat: reconcile breaking changesets in classification reports",
+            "url": "https://github.com/monochange/actions/pull/175",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/1797855581-actions.md",
+      "summary": "Publish packages from post-merge-release",
+      "details": "`post-merge-release` now accepts an opt-in `publish-packages` input (default `false`) that runs `monochange step publish-packages` after publishing the provider release and forwards the publish action's package selection and output flags.\n\nIt also exposes `release-published` and `packages-published` outputs. `published` remains as a deprecated alias of `release-published`; switch workflows that read `published` to `release-published` for provider release status and use `packages-published` for registry package publication.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "minor",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "minor"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "46458d4b6dc17ed72009804a4565fa7327441108",
+            "short_sha": "46458d4",
+            "url": "https://github.com/monochange/actions/commit/46458d4b6dc17ed72009804a4565fa7327441108",
+            "authored_at": "2026-12-21T14:12:38Z",
+            "committed_at": "2026-12-21T14:12:38Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#182",
+            "title": "fix(post-merge-release): publish packages on request and forward publish inputs",
+            "url": "https://github.com/monochange/actions/pull/182",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "46458d4b6dc17ed72009804a4565fa7327441108",
+            "short_sha": "46458d4",
+            "url": "https://github.com/monochange/actions/commit/46458d4b6dc17ed72009804a4565fa7327441108",
+            "authored_at": "2026-12-21T14:12:38Z",
+            "committed_at": "2026-12-21T14:12:38Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#182",
+            "title": "fix(post-merge-release): publish packages on request and forward publish inputs",
+            "url": "https://github.com/monochange/actions/pull/182",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/1797855582-actions.md",
+      "summary": "Forward publish-packages inputs and honor fail-if-missing",
+      "details": "`publish-packages` now forwards `package` as `--package`, supports and forwards `group` (`--group`) and `ecosystem` (`--ecosystem`), and wires `format`, `resume`, `all`, `stream-output`, and `output` to the matching CLI flags.\n\n`fail-if-missing` now inspects the release record: when no record exists it fails if `fail-if-missing` is true, and otherwise skips cleanly with `result: skipped`, `has-release-record: false`, `json: null`, and a summary. Malformed or unreadable records and other CLI failures still fail the action. Until the monochange CLI supports `--from` for this step, both the record check and publish-packages use `HEAD`; setting `ref` to a non-`HEAD` value emits a warning, so keep using `HEAD` for now.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "minor",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "minor"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "46458d4b6dc17ed72009804a4565fa7327441108",
+            "short_sha": "46458d4",
+            "url": "https://github.com/monochange/actions/commit/46458d4b6dc17ed72009804a4565fa7327441108",
+            "authored_at": "2026-12-21T14:12:38Z",
+            "committed_at": "2026-12-21T14:12:38Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#182",
+            "title": "fix(post-merge-release): publish packages on request and forward publish inputs",
+            "url": "https://github.com/monochange/actions/pull/182",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "67c029d285e15eaec34d31391c982bfce54daf4a",
+            "short_sha": "67c029d",
+            "url": "https://github.com/monochange/actions/commit/67c029d285e15eaec34d31391c982bfce54daf4a",
+            "authored_at": "2026-12-21T14:24:19Z",
+            "committed_at": "2026-12-21T14:24:19Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#182",
+            "title": "fix(post-merge-release): publish packages on request and forward publish inputs",
+            "url": "https://github.com/monochange/actions/pull/182",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/1797855583-actions.md",
+      "summary": "Deprecate target-branch in post-merge-release",
+      "details": "`post-merge-release` no longer forwards `--branch` to `monochange step release-record` or `monochange step tag-release`, because neither command accepts a branch option. The `target-branch` input is deprecated and ignored, and setting it emits a warning. Remove `target-branch` from workflows and rely on the inspected merge commit or `ref`.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "patch",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "patch"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "46458d4b6dc17ed72009804a4565fa7327441108",
+            "short_sha": "46458d4",
+            "url": "https://github.com/monochange/actions/commit/46458d4b6dc17ed72009804a4565fa7327441108",
+            "authored_at": "2026-12-21T14:12:38Z",
+            "committed_at": "2026-12-21T14:12:38Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#182",
+            "title": "fix(post-merge-release): publish packages on request and forward publish inputs",
+            "url": "https://github.com/monochange/actions/pull/182",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "46458d4b6dc17ed72009804a4565fa7327441108",
+            "short_sha": "46458d4",
+            "url": "https://github.com/monochange/actions/commit/46458d4b6dc17ed72009804a4565fa7327441108",
+            "authored_at": "2026-12-21T14:12:38Z",
+            "committed_at": "2026-12-21T14:12:38Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#182",
+            "title": "fix(post-merge-release): publish packages on request and forward publish inputs",
+            "url": "https://github.com/monochange/actions/pull/182",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/1797855584-actions.md",
+      "summary": "Remove the unused publish-packages id input",
+      "details": "The `publish-packages` action's `id` input was never read and has no matching CLI flag, so it has been removed. Remove `id` from publish-packages workflows and use `package` or `group` instead.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "patch",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "patch"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "46458d4b6dc17ed72009804a4565fa7327441108",
+            "short_sha": "46458d4",
+            "url": "https://github.com/monochange/actions/commit/46458d4b6dc17ed72009804a4565fa7327441108",
+            "authored_at": "2026-12-21T14:12:38Z",
+            "committed_at": "2026-12-21T14:12:38Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#182",
+            "title": "fix(post-merge-release): publish packages on request and forward publish inputs",
+            "url": "https://github.com/monochange/actions/pull/182",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "46458d4b6dc17ed72009804a4565fa7327441108",
+            "short_sha": "46458d4",
+            "url": "https://github.com/monochange/actions/commit/46458d4b6dc17ed72009804a4565fa7327441108",
+            "authored_at": "2026-12-21T14:12:38Z",
+            "committed_at": "2026-12-21T14:12:38Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#182",
+            "title": "fix(post-merge-release): publish packages on request and forward publish inputs",
+            "url": "https://github.com/monochange/actions/pull/182",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/1797855585-actions.md",
+      "summary": "Honor skip-labels in changeset-policy without an invalid flag",
+      "details": "`changeset-policy` no longer passes the unsupported `--skip-label` flag to `monochange step affected-packages`. It now evaluates `skip-labels` locally: when any `labels` entry is also in `skip-labels`, it sets `result: skipped` with a clear summary and does not run monochange. Otherwise it forwards only the pull request labels as `--label`; skip labels configured in `[changesets.affected].skip_labels` still apply inside monochange. No workflow input rename is needed.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "patch",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "patch"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "46458d4b6dc17ed72009804a4565fa7327441108",
+            "short_sha": "46458d4",
+            "url": "https://github.com/monochange/actions/commit/46458d4b6dc17ed72009804a4565fa7327441108",
+            "authored_at": "2026-12-21T14:12:38Z",
+            "committed_at": "2026-12-21T14:12:38Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#182",
+            "title": "fix(post-merge-release): publish packages on request and forward publish inputs",
+            "url": "https://github.com/monochange/actions/pull/182",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "46458d4b6dc17ed72009804a4565fa7327441108",
+            "short_sha": "46458d4",
+            "url": "https://github.com/monochange/actions/commit/46458d4b6dc17ed72009804a4565fa7327441108",
+            "authored_at": "2026-12-21T14:12:38Z",
+            "committed_at": "2026-12-21T14:12:38Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#182",
+            "title": "fix(post-merge-release): publish packages on request and forward publish inputs",
+            "url": "https://github.com/monochange/actions/pull/182",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/1797893667-actions.md",
+      "summary": "Forward non-HEAD refs through publish-packages and post-merge-release",
+      "details": "Use the selected ref for release-record inspection and forward it as --from to publish-packages and as --from-ref to publish-release for non-HEAD refs. Preflight CLI flag support and checkout HEAD matching before tagging or publishing when package publishing is requested, failing with actionable upgrade/checkout guidance instead of falling back to HEAD, while preserving HEAD invocations and absent/synced record skips.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "patch",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "patch"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "1ce2591ce8fb6597d9279e33db1fe7a219c9c1c1",
+            "short_sha": "1ce2591",
+            "url": "https://github.com/monochange/actions/commit/1ce2591ce8fb6597d9279e33db1fe7a219c9c1c1",
+            "authored_at": "2026-12-21T22:56:05Z",
+            "committed_at": "2026-12-21T22:56:05Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#183",
+            "title": "fix(publish-packages): forward non-HEAD refs through publish and post-merge-release",
+            "url": "https://github.com/monochange/actions/pull/183",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "1ce2591ce8fb6597d9279e33db1fe7a219c9c1c1",
+            "short_sha": "1ce2591",
+            "url": "https://github.com/monochange/actions/commit/1ce2591ce8fb6597d9279e33db1fe7a219c9c1c1",
+            "authored_at": "2026-12-21T22:56:05Z",
+            "committed_at": "2026-12-21T22:56:05Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#183",
+            "title": "fix(publish-packages): forward non-HEAD refs through publish and post-merge-release",
+            "url": "https://github.com/monochange/actions/pull/183",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/1798059643-actions.md",
+      "summary": "Add cohort filtering and cohort/tags outputs to post-merge-release",
+      "details": "post-merge-release now accepts an optional cohort filter and emits cohort and tags outputs from the inspected release record. A nonempty cohort input skips tagging and publishing before any write or publish command unless the record cohort matches; records without a cohort report `default`. Named cohort IDs must match `^[a-z0-9]+(?:[-_][a-z0-9]+)*$`, and `default` is allowed as a filter. `default`, `all`, and `release` are reserved in a record. Non-object records and malformed cohort values or filters fail before side effects. The tags output is the JSON map of tagged release target ids to tag names, omitting untagged targets. Skipped, dry-run, and failed runs emit an empty cohort and empty tag map so downstream deployment jobs can gate on result == success.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "minor",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "minor"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "6e392b0cabc6f40aa50b64dffdafe7e0458dba8b",
+            "short_sha": "6e392b0",
+            "url": "https://github.com/monochange/actions/commit/6e392b0cabc6f40aa50b64dffdafe7e0458dba8b",
+            "authored_at": "2026-12-23T21:06:50Z",
+            "committed_at": "2026-12-23T21:06:50Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#184",
+            "title": "feat(post-merge-release): filter releases by cohort and expose deployment outputs",
+            "url": "https://github.com/monochange/actions/pull/184",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "6e392b0cabc6f40aa50b64dffdafe7e0458dba8b",
+            "short_sha": "6e392b0",
+            "url": "https://github.com/monochange/actions/commit/6e392b0cabc6f40aa50b64dffdafe7e0458dba8b",
+            "authored_at": "2026-12-23T21:06:50Z",
+            "committed_at": "2026-12-23T21:06:50Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#184",
+            "title": "feat(post-merge-release): filter releases by cohort and expose deployment outputs",
+            "url": "https://github.com/monochange/actions/pull/184",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/1798061713-actions.md",
+      "summary": "Add optional cohort PR selection and cohort output to merge",
+      "details": "The `merge` action now accepts an optional `cohort` input (a lowercase named cohort id or `default`) and emits a `cohort` output when authoritative rolling (`monochange:cohort-meta`), frozen cut (`monochange:cut-meta`), or matching combined cohort+cut PR metadata identifies the release cohort. Auto-detection now paginates across all open pull request pages targeting `base-branch`, enforces exact `head-branch-prefix` path-component matching for cohort selection, verifies explicit and event-derived pull requests against any supplied cohort selector before checks, hooks, or git operations (and again before the final fast-forward push), and fails closed on missing, invalid, ambiguous, or branch-mismatched metadata. Omitting `cohort` preserves legacy literal-prefix single-PR selection for unmarked release pull requests across all pages.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "minor",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "minor"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "4d238bee8cbb2004f80dd658bb3ac88cbabe483b",
+            "short_sha": "4d238be",
+            "url": "https://github.com/monochange/actions/commit/4d238bee8cbb2004f80dd658bb3ac88cbabe483b",
+            "authored_at": "2026-12-23T21:36:43Z",
+            "committed_at": "2026-12-23T21:36:43Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#185",
+            "title": "feat(merge): select a release pull request by cohort across all pages",
+            "url": "https://github.com/monochange/actions/pull/185",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "d31214997db24f551581af455d813f14c0775176",
+            "short_sha": "d312149",
+            "url": "https://github.com/monochange/actions/commit/d31214997db24f551581af455d813f14c0775176",
+            "authored_at": "2026-12-23T21:41:42Z",
+            "committed_at": "2026-12-23T21:41:42Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#185",
+            "title": "feat(merge): select a release pull request by cohort across all pages",
+            "url": "https://github.com/monochange/actions/pull/185",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/1798064953-actions.md",
+      "summary": "Add optional cohort selection and cohort output to release-pr",
+      "details": "The `release-pr` action now accepts an optional `cohort` selector (a lowercase named cohort id or `default`), validates and trims it using the shared selector rules, and forwards it as `--cohort <id>` to `monochange step open-release-request` including dry-run previews. Omitting `cohort` preserves the existing arguments and outputs. On success the new `cohort` output comes from the explicit selector or the authoritative CLI response, conflicting explicit responses fail, and dry-run or failed runs emit an empty value. Cohort selection requires a cohort-capable monochange CLI.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "minor",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "minor"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "02ed6e0891a019395f0766d3307748f1180c7a38",
+            "short_sha": "02ed6e0",
+            "url": "https://github.com/monochange/actions/commit/02ed6e0891a019395f0766d3307748f1180c7a38",
+            "authored_at": "2026-12-23T22:31:34Z",
+            "committed_at": "2026-12-23T22:31:34Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#186",
+            "title": "feat(release-pr): select one prepared release cohort",
+            "url": "https://github.com/monochange/actions/pull/186",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "02ed6e0891a019395f0766d3307748f1180c7a38",
+            "short_sha": "02ed6e0",
+            "url": "https://github.com/monochange/actions/commit/02ed6e0891a019395f0766d3307748f1180c7a38",
+            "authored_at": "2026-12-23T22:31:34Z",
+            "committed_at": "2026-12-23T22:31:34Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#186",
+            "title": "feat(release-pr): select one prepared release cohort",
+            "url": "https://github.com/monochange/actions/pull/186",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/1798067968-actions.md",
+      "summary": "Scope authorized comment refreshes to the triggering pull request",
+      "details": "Authorized `release-pr` comment refreshes now target the triggering pull request number instead of using an unscoped refresh when the resolved monochange CLI supports `--pull-request` (and `--cohort` for an explicit cohort). Missing CLI capability fails with upgrade advice rather than falling back; legacy 0.26.0-style CLIs keep the unnumbered refresh only when no cohort is selected.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "minor",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "minor"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "b80dc7acfcdf821ef8af9c4b6df170761d0d72c3",
+            "short_sha": "b80dc7a",
+            "url": "https://github.com/monochange/actions/commit/b80dc7acfcdf821ef8af9c4b6df170761d0d72c3",
+            "authored_at": "2026-12-23T23:20:50Z",
+            "committed_at": "2026-12-23T23:25:52Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#187",
+            "title": "fix(release-pr): target the triggering pull request on an authorized refresh",
+            "url": "https://github.com/monochange/actions/pull/187",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "b80dc7acfcdf821ef8af9c4b6df170761d0d72c3",
+            "short_sha": "b80dc7a",
+            "url": "https://github.com/monochange/actions/commit/b80dc7acfcdf821ef8af9c4b6df170761d0d72c3",
+            "authored_at": "2026-12-23T23:20:50Z",
+            "committed_at": "2026-12-23T23:25:52Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#187",
+            "title": "fix(release-pr): target the triggering pull request on an authorized refresh",
+            "url": "https://github.com/monochange/actions/pull/187",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/1798087333-actions.md",
+      "summary": "Prepare and commit releases in release-pr and open-next-cut",
+      "details": "`release-pr` now runs `prepare-release` and `commit-release` before `open-release-request`, so it works on a fresh runner instead of failing with \"requires a previous `PrepareRelease` step\". `open-next-cut` in `post-merge-release` commits the release too, so its release record exists and the release can be tagged later. It also passes the cohort of the release that was just published.\n\n- An open frozen cut still only gets a new status banner unless you refresh it.\n- A release that an earlier step prepared in the same checkout isn't prepared again. It is now committed with its release record before its pull request is opened.\n- `release-pr` succeeds with `result: skipped` when there is nothing to release.\n- A failed `open-next-cut` is now a warning instead of a message that looks like an empty release.\n- Commits use `github-actions[bot]` when the runner has no git identity. A configured identity is never overridden.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "patch",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "patch"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "2efb40e67f2277d170ea71fc3d062c691c9436fd",
+            "short_sha": "2efb40e",
+            "url": "https://github.com/monochange/actions/commit/2efb40e67f2277d170ea71fc3d062c691c9436fd",
+            "authored_at": "2026-12-24T04:44:49Z",
+            "committed_at": "2026-12-24T04:44:49Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#188",
+            "title": "fix(release-pr): prepare and commit releases before opening them",
+            "url": "https://github.com/monochange/actions/pull/188",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "2efb40e67f2277d170ea71fc3d062c691c9436fd",
+            "short_sha": "2efb40e",
+            "url": "https://github.com/monochange/actions/commit/2efb40e67f2277d170ea71fc3d062c691c9436fd",
+            "authored_at": "2026-12-24T04:44:49Z",
+            "committed_at": "2026-12-24T04:44:49Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#188",
+            "title": "fix(release-pr): prepare and commit releases before opening them",
+            "url": "https://github.com/monochange/actions/pull/188",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/1798109000-actions.md",
+      "summary": "Read release request outputs from the JSON that monochange prints",
+      "details": "`release-pr` and `open-release-request` read field names that monochange never prints, so `head-branch`, `base-branch`, `release-request-number`, and `release-request-url` were always empty. `release-pr` also left `cohort` empty when a `/refresh` comment ran without the `cohort` input.\n\n- `head-branch` and `base-branch` are now set for every release request, and `cohort` for every named cohort that is prepared.\n- `release-request-number` and `release-request-url` are set for a frozen cut that was already open. For a pull request that was just created or updated, they need a CLI newer than 0.27.0 and stay empty with an older one.\n- When a frozen cut is merged but not tagged yet, monochange skips the release. `release-pr`, `open-release-request`, and `hosted-release` now succeed with `result: skipped` and a warning. Before, the first two claimed `success` and `hosted-release` failed. `open-next-cut` in `post-merge-release` warns too.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "patch",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "patch"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "cbcdb917005e0c9d2e7c0242ec90f990baf51ca6",
+            "short_sha": "cbcdb91",
+            "url": "https://github.com/monochange/actions/commit/cbcdb917005e0c9d2e7c0242ec90f990baf51ca6",
+            "authored_at": "2026-12-24T10:57:46Z",
+            "committed_at": "2026-12-24T10:57:46Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#189",
+            "title": "fix(release): set the release request outputs and support cohorts in hosted-release",
+            "url": "https://github.com/monochange/actions/pull/189",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "4b5dcdd19b45a3be437570d5f686c798856c8605",
+            "short_sha": "4b5dcdd",
+            "url": "https://github.com/monochange/actions/commit/4b5dcdd19b45a3be437570d5f686c798856c8605",
+            "authored_at": "2026-12-24T11:04:38Z",
+            "committed_at": "2026-12-24T11:04:38Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#189",
+            "title": "fix(release): set the release request outputs and support cohorts in hosted-release",
+            "url": "https://github.com/monochange/actions/pull/189",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/1798110000-actions.md",
+      "summary": "Release one cohort with hosted-release",
+      "details": "`hosted-release` has a `cohort` input, with the same validation as in `release-pr`. It passes `--cohort <id>` to every release step or to your `release-command`, and reports the released cohort in the new `cohort` output. Before, the action always failed in a repository with cohorts, because monochange requires a cohort there.\n\nThis needs a CLI that supports cohorts. Without the input, the action runs the same commands as before.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "minor",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "minor"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "71c0bcf090a6069ea8d0e10aa02f4e03d8e21da2",
+            "short_sha": "71c0bcf",
+            "url": "https://github.com/monochange/actions/commit/71c0bcf090a6069ea8d0e10aa02f4e03d8e21da2",
+            "authored_at": "2026-12-24T11:08:33Z",
+            "committed_at": "2026-12-24T11:08:33Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#189",
+            "title": "fix(release): set the release request outputs and support cohorts in hosted-release",
+            "url": "https://github.com/monochange/actions/pull/189",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "71c0bcf090a6069ea8d0e10aa02f4e03d8e21da2",
+            "short_sha": "71c0bcf",
+            "url": "https://github.com/monochange/actions/commit/71c0bcf090a6069ea8d0e10aa02f4e03d8e21da2",
+            "authored_at": "2026-12-24T11:08:33Z",
+            "committed_at": "2026-12-24T11:08:33Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#189",
+            "title": "fix(release): set the release request outputs and support cohorts in hosted-release",
+            "url": "https://github.com/monochange/actions/pull/189",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/1798111000-actions.md",
+      "summary": "Declare the outputs that the release actions really set",
+      "details": "`open-release-request` now declares `head-branch`, `base-branch`, `release-request-number`, and `release-request-url`, and the root action declares the last two. It no longer declares `summary`, `has-release-record`, `tags`, `tag`, `ready`, and `output-path`, which it never set. `tag-release`, `release-record`, and `release-preview` also no longer declare outputs that were always empty.",
+      "targets": [
+        {
+          "id": "actions",
+          "kind": "package",
+          "bump": "patch",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "patch"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "d4dafdc510b3906dca71ad0a94371f27dcf81281",
+            "short_sha": "d4dafdc",
+            "url": "https://github.com/monochange/actions/commit/d4dafdc510b3906dca71ad0a94371f27dcf81281",
+            "authored_at": "2026-12-24T11:09:35Z",
+            "committed_at": "2026-12-24T11:09:35Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#189",
+            "title": "fix(release): set the release request outputs and support cohorts in hosted-release",
+            "url": "https://github.com/monochange/actions/pull/189",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "6ca7cbf3672e48b2527a0ead2940c702009a7d12",
+            "short_sha": "6ca7cbf",
+            "url": "https://github.com/monochange/actions/commit/6ca7cbf3672e48b2527a0ead2940c702009a7d12",
+            "authored_at": "2026-12-24T12:08:12Z",
+            "committed_at": "2026-12-24T12:08:12Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#189",
+            "title": "fix(release): set the release request outputs and support cohorts in hosted-release",
+            "url": "https://github.com/monochange/actions/pull/189",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    }
+  ],
+  "changelogs": [
+    {
+      "owner_id": "actions",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "changelog.md",
+      "format": "monochange",
+      "notes": {
+        "title": "[0.12.8](https://github.com/monochange/actions/releases/tag/v0.12.8) (2026-12-24)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "🚀 Feature",
+            "collapsed": false,
+            "entries": [
+              "#### Publish packages from post-merge-release\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #182](https://github.com/monochange/actions/pull/182)\n\n`post-merge-release` now accepts an opt-in `publish-packages` input (default `false`) that runs `monochange step publish-packages` after publishing the provider release and forwards the publish action's package selection and output flags.\n\nIt also exposes `release-published` and `packages-published` outputs. `published` remains as a deprecated alias of `release-published`; switch workflows that read `published` to `release-published` for provider release status and use `packages-published` for registry package publication.",
+              "#### Forward publish-packages inputs and honor fail-if-missing\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #182](https://github.com/monochange/actions/pull/182)\n\n`publish-packages` now forwards `package` as `--package`, supports and forwards `group` (`--group`) and `ecosystem` (`--ecosystem`), and wires `format`, `resume`, `all`, `stream-output`, and `output` to the matching CLI flags.\n\n`fail-if-missing` now inspects the release record: when no record exists it fails if `fail-if-missing` is true, and otherwise skips cleanly with `result: skipped`, `has-release-record: false`, `json: null`, and a summary. Malformed or unreadable records and other CLI failures still fail the action. Until the monochange CLI supports `--from` for this step, both the record check and publish-packages use `HEAD`; setting `ref` to a non-`HEAD` value emits a warning, so keep using `HEAD` for now.",
+              "- **Add cohort filtering and cohort/tags outputs to post-merge-release.** post-merge-release now accepts an optional cohort filter and emits cohort and tags outputs from the inspected release record. A nonempty cohort input skips tagging and publishing before any write or publish command unless the record cohort matches; records without a cohort report `default`. Named cohort IDs must match `^[a-z0-9]+(?:[-_][a-z0-9]+)*$`, and `default` is allowed as a filter. `default`, `all`, and `release` are reserved in a record. Non-object records and malformed cohort values or filters fail before side effects. The tags output is the JSON map of tagged release target ids to tag names, omitting untagged targets. Skipped, dry-run, and failed runs emit an empty cohort and empty tag map so downstream deployment jobs can gate on result == success.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #184](https://github.com/monochange/actions/pull/184)",
+              "- **Add optional cohort PR selection and cohort output to merge.** The `merge` action now accepts an optional `cohort` input (a lowercase named cohort id or `default`) and emits a `cohort` output when authoritative rolling (`monochange:cohort-meta`), frozen cut (`monochange:cut-meta`), or matching combined cohort+cut PR metadata identifies the release cohort. Auto-detection now paginates across all open pull request pages targeting `base-branch`, enforces exact `head-branch-prefix` path-component matching for cohort selection, verifies explicit and event-derived pull requests against any supplied cohort selector before checks, hooks, or git operations (and again before the final fast-forward push), and fails closed on missing, invalid, ambiguous, or branch-mismatched metadata. Omitting `cohort` preserves legacy literal-prefix single-PR selection for unmarked release pull requests across all pages.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #185](https://github.com/monochange/actions/pull/185)",
+              "- **Add optional cohort selection and cohort output to release-pr.** The `release-pr` action now accepts an optional `cohort` selector (a lowercase named cohort id or `default`), validates and trims it using the shared selector rules, and forwards it as `--cohort <id>` to `monochange step open-release-request` including dry-run previews. Omitting `cohort` preserves the existing arguments and outputs. On success the new `cohort` output comes from the explicit selector or the authoritative CLI response, conflicting explicit responses fail, and dry-run or failed runs emit an empty value. Cohort selection requires a cohort-capable monochange CLI.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #186](https://github.com/monochange/actions/pull/186)",
+              "- **Scope authorized comment refreshes to the triggering pull request.** Authorized `release-pr` comment refreshes now target the triggering pull request number instead of using an unscoped refresh when the resolved monochange CLI supports `--pull-request` (and `--cohort` for an explicit cohort). Missing CLI capability fails with upgrade advice rather than falling back; legacy 0.26.0-style CLIs keep the unnumbered refresh only when no cohort is selected.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #187](https://github.com/monochange/actions/pull/187)",
+              "#### Release one cohort with hosted-release\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #189](https://github.com/monochange/actions/pull/189)\n\n`hosted-release` has a `cohort` input, with the same validation as in `release-pr`. It passes `--cohort <id>` to every release step or to your `release-command`, and reports the released cohort in the new `cohort` output. Before, the action always failed in a repository with cohorts, because monochange requires a cohort there.\n\nThis needs a CLI that supports cohorts. Without the input, the action runs the same commands as before."
+            ]
+          },
+          {
+            "title": "🐛 Fixed",
+            "collapsed": false,
+            "entries": [
+              "- **Report net pull request severity and surface missing or understated breaking changesets for review.**\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #175](https://github.com/monochange/actions/pull/175)",
+              "- **Deprecate target-branch in post-merge-release.** `post-merge-release` no longer forwards `--branch` to `monochange step release-record` or `monochange step tag-release`, because neither command accepts a branch option. The `target-branch` input is deprecated and ignored, and setting it emits a warning. Remove `target-branch` from workflows and rely on the inspected merge commit or `ref`.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #182](https://github.com/monochange/actions/pull/182)",
+              "- **Remove the unused publish-packages id input.** The `publish-packages` action's `id` input was never read and has no matching CLI flag, so it has been removed. Remove `id` from publish-packages workflows and use `package` or `group` instead.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #182](https://github.com/monochange/actions/pull/182)",
+              "- **Honor skip-labels in changeset-policy without an invalid flag.** `changeset-policy` no longer passes the unsupported `--skip-label` flag to `monochange step affected-packages`. It now evaluates `skip-labels` locally: when any `labels` entry is also in `skip-labels`, it sets `result: skipped` with a clear summary and does not run monochange. Otherwise it forwards only the pull request labels as `--label`; skip labels configured in `[changesets.affected].skip_labels` still apply inside monochange. No workflow input rename is needed.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #182](https://github.com/monochange/actions/pull/182)",
+              "- **Forward non-HEAD refs through publish-packages and post-merge-release.** Use the selected ref for release-record inspection and forward it as --from to publish-packages and as --from-ref to publish-release for non-HEAD refs. Preflight CLI flag support and checkout HEAD matching before tagging or publishing when package publishing is requested, failing with actionable upgrade/checkout guidance instead of falling back to HEAD, while preserving HEAD invocations and absent/synced record skips.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #183](https://github.com/monochange/actions/pull/183)",
+              "#### Prepare and commit releases in release-pr and open-next-cut\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #188](https://github.com/monochange/actions/pull/188)\n\n`release-pr` now runs `prepare-release` and `commit-release` before `open-release-request`, so it works on a fresh runner instead of failing with \"requires a previous `PrepareRelease` step\". `open-next-cut` in `post-merge-release` commits the release too, so its release record exists and the release can be tagged later. It also passes the cohort of the release that was just published.\n\n- An open frozen cut still only gets a new status banner unless you refresh it.\n- A release that an earlier step prepared in the same checkout isn't prepared again. It is now committed with its release record before its pull request is opened.\n- `release-pr` succeeds with `result: skipped` when there is nothing to release.\n- A failed `open-next-cut` is now a warning instead of a message that looks like an empty release.\n- Commits use `github-actions[bot]` when the runner has no git identity. A configured identity is never overridden.",
+              "#### Read release request outputs from the JSON that monochange prints\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #189](https://github.com/monochange/actions/pull/189)\n\n`release-pr` and `open-release-request` read field names that monochange never prints, so `head-branch`, `base-branch`, `release-request-number`, and `release-request-url` were always empty. `release-pr` also left `cohort` empty when a `/refresh` comment ran without the `cohort` input.\n\n- `head-branch` and `base-branch` are now set for every release request, and `cohort` for every named cohort that is prepared.\n- `release-request-number` and `release-request-url` are set for a frozen cut that was already open. For a pull request that was just created or updated, they need a CLI newer than 0.27.0 and stay empty with an older one.\n- When a frozen cut is merged but not tagged yet, monochange skips the release. `release-pr`, `open-release-request`, and `hosted-release` now succeed with `result: skipped` and a warning. Before, the first two claimed `success` and `hosted-release` failed. `open-next-cut` in `post-merge-release` warns too.",
+              "- **Declare the outputs that the release actions really set.** `open-release-request` now declares `head-branch`, `base-branch`, `release-request-number`, and `release-request-url`, and the root action declares the last two. It no longer declares `summary`, `has-release-record`, `tags`, `tag`, `ready`, and `output-path`, which it never set. `tag-release`, `release-record`, and `release-preview` also no longer declare outputs that were always empty.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #189](https://github.com/monochange/actions/pull/189)"
+            ]
+          }
+        ]
+      },
+      "rendered": "## [0.12.8](https://github.com/monochange/actions/releases/tag/v0.12.8) (2026-12-24)\n\n### 🚀 Feature\n\n#### Publish packages from post-merge-release\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #182](https://github.com/monochange/actions/pull/182)\n\n`post-merge-release` now accepts an opt-in `publish-packages` input (default `false`) that runs `monochange step publish-packages` after publishing the provider release and forwards the publish action's package selection and output flags.\n\nIt also exposes `release-published` and `packages-published` outputs. `published` remains as a deprecated alias of `release-published`; switch workflows that read `published` to `release-published` for provider release status and use `packages-published` for registry package publication.\n\n#### Forward publish-packages inputs and honor fail-if-missing\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #182](https://github.com/monochange/actions/pull/182)\n\n`publish-packages` now forwards `package` as `--package`, supports and forwards `group` (`--group`) and `ecosystem` (`--ecosystem`), and wires `format`, `resume`, `all`, `stream-output`, and `output` to the matching CLI flags.\n\n`fail-if-missing` now inspects the release record: when no record exists it fails if `fail-if-missing` is true, and otherwise skips cleanly with `result: skipped`, `has-release-record: false`, `json: null`, and a summary. Malformed or unreadable records and other CLI failures still fail the action. Until the monochange CLI supports `--from` for this step, both the record check and publish-packages use `HEAD`; setting `ref` to a non-`HEAD` value emits a warning, so keep using `HEAD` for now.\n\n- **Add cohort filtering and cohort/tags outputs to post-merge-release.** post-merge-release now accepts an optional cohort filter and emits cohort and tags outputs from the inspected release record. A nonempty cohort input skips tagging and publishing before any write or publish command unless the record cohort matches; records without a cohort report `default`. Named cohort IDs must match `^[a-z0-9]+(?:[-_][a-z0-9]+)*$`, and `default` is allowed as a filter. `default`, `all`, and `release` are reserved in a record. Non-object records and malformed cohort values or filters fail before side effects. The tags output is the JSON map of tagged release target ids to tag names, omitting untagged targets. Skipped, dry-run, and failed runs emit an empty cohort and empty tag map so downstream deployment jobs can gate on result == success.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #184](https://github.com/monochange/actions/pull/184)\n- **Add optional cohort PR selection and cohort output to merge.** The `merge` action now accepts an optional `cohort` input (a lowercase named cohort id or `default`) and emits a `cohort` output when authoritative rolling (`monochange:cohort-meta`), frozen cut (`monochange:cut-meta`), or matching combined cohort+cut PR metadata identifies the release cohort. Auto-detection now paginates across all open pull request pages targeting `base-branch`, enforces exact `head-branch-prefix` path-component matching for cohort selection, verifies explicit and event-derived pull requests against any supplied cohort selector before checks, hooks, or git operations (and again before the final fast-forward push), and fails closed on missing, invalid, ambiguous, or branch-mismatched metadata. Omitting `cohort` preserves legacy literal-prefix single-PR selection for unmarked release pull requests across all pages.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #185](https://github.com/monochange/actions/pull/185)\n- **Add optional cohort selection and cohort output to release-pr.** The `release-pr` action now accepts an optional `cohort` selector (a lowercase named cohort id or `default`), validates and trims it using the shared selector rules, and forwards it as `--cohort <id>` to `monochange step open-release-request` including dry-run previews. Omitting `cohort` preserves the existing arguments and outputs. On success the new `cohort` output comes from the explicit selector or the authoritative CLI response, conflicting explicit responses fail, and dry-run or failed runs emit an empty value. Cohort selection requires a cohort-capable monochange CLI.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #186](https://github.com/monochange/actions/pull/186)\n- **Scope authorized comment refreshes to the triggering pull request.** Authorized `release-pr` comment refreshes now target the triggering pull request number instead of using an unscoped refresh when the resolved monochange CLI supports `--pull-request` (and `--cohort` for an explicit cohort). Missing CLI capability fails with upgrade advice rather than falling back; legacy 0.26.0-style CLIs keep the unnumbered refresh only when no cohort is selected.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #187](https://github.com/monochange/actions/pull/187)\n#### Release one cohort with hosted-release\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #189](https://github.com/monochange/actions/pull/189)\n\n`hosted-release` has a `cohort` input, with the same validation as in `release-pr`. It passes `--cohort <id>` to every release step or to your `release-command`, and reports the released cohort in the new `cohort` output. Before, the action always failed in a repository with cohorts, because monochange requires a cohort there.\n\nThis needs a CLI that supports cohorts. Without the input, the action runs the same commands as before.\n\n### 🐛 Fixed\n\n- **Report net pull request severity and surface missing or understated breaking changesets for review.**\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #175](https://github.com/monochange/actions/pull/175)\n- **Deprecate target-branch in post-merge-release.** `post-merge-release` no longer forwards `--branch` to `monochange step release-record` or `monochange step tag-release`, because neither command accepts a branch option. The `target-branch` input is deprecated and ignored, and setting it emits a warning. Remove `target-branch` from workflows and rely on the inspected merge commit or `ref`.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #182](https://github.com/monochange/actions/pull/182)\n- **Remove the unused publish-packages id input.** The `publish-packages` action's `id` input was never read and has no matching CLI flag, so it has been removed. Remove `id` from publish-packages workflows and use `package` or `group` instead.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #182](https://github.com/monochange/actions/pull/182)\n- **Honor skip-labels in changeset-policy without an invalid flag.** `changeset-policy` no longer passes the unsupported `--skip-label` flag to `monochange step affected-packages`. It now evaluates `skip-labels` locally: when any `labels` entry is also in `skip-labels`, it sets `result: skipped` with a clear summary and does not run monochange. Otherwise it forwards only the pull request labels as `--label`; skip labels configured in `[changesets.affected].skip_labels` still apply inside monochange. No workflow input rename is needed.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #182](https://github.com/monochange/actions/pull/182)\n- **Forward non-HEAD refs through publish-packages and post-merge-release.** Use the selected ref for release-record inspection and forward it as --from to publish-packages and as --from-ref to publish-release for non-HEAD refs. Preflight CLI flag support and checkout HEAD matching before tagging or publishing when package publishing is requested, failing with actionable upgrade/checkout guidance instead of falling back to HEAD, while preserving HEAD invocations and absent/synced record skips.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #183](https://github.com/monochange/actions/pull/183)\n#### Prepare and commit releases in release-pr and open-next-cut\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #188](https://github.com/monochange/actions/pull/188)\n\n`release-pr` now runs `prepare-release` and `commit-release` before `open-release-request`, so it works on a fresh runner instead of failing with \"requires a previous `PrepareRelease` step\". `open-next-cut` in `post-merge-release` commits the release too, so its release record exists and the release can be tagged later. It also passes the cohort of the release that was just published.\n\n- An open frozen cut still only gets a new status banner unless you refresh it.\n- A release that an earlier step prepared in the same checkout isn't prepared again. It is now committed with its release record before its pull request is opened.\n- `release-pr` succeeds with `result: skipped` when there is nothing to release.\n- A failed `open-next-cut` is now a warning instead of a message that looks like an empty release.\n- Commits use `github-actions[bot]` when the runner has no git identity. A configured identity is never overridden.\n\n#### Read release request outputs from the JSON that monochange prints\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #189](https://github.com/monochange/actions/pull/189)\n\n`release-pr` and `open-release-request` read field names that monochange never prints, so `head-branch`, `base-branch`, `release-request-number`, and `release-request-url` were always empty. `release-pr` also left `cohort` empty when a `/refresh` comment ran without the `cohort` input.\n\n- `head-branch` and `base-branch` are now set for every release request, and `cohort` for every named cohort that is prepared.\n- `release-request-number` and `release-request-url` are set for a frozen cut that was already open. For a pull request that was just created or updated, they need a CLI newer than 0.27.0 and stay empty with an older one.\n- When a frozen cut is merged but not tagged yet, monochange skips the release. `release-pr`, `open-release-request`, and `hosted-release` now succeed with `result: skipped` and a warning. Before, the first two claimed `success` and `hosted-release` failed. `open-next-cut` in `post-merge-release` warns too.\n\n- **Declare the outputs that the release actions really set.** `open-release-request` now declares `head-branch`, `base-branch`, `release-request-number`, and `release-request-url`, and the root action declares the last two. It no longer declares `summary`, `has-release-record`, `tags`, `tag`, `ready`, and `output-path`, which it never set. `tag-release`, `release-record`, and `release-preview` also no longer declare outputs that were always empty.\n  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #189](https://github.com/monochange/actions/pull/189)"
+    }
+  ],
+  "provider": {
+    "kind": "github",
+    "owner": "monochange",
+    "repo": "actions",
+    "host": null
+  }
+}
