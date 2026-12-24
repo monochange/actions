@@ -18,6 +18,7 @@ vi.mock('../../shared/github', () => ({
 }));
 
 vi.mock('../../shared/exec', () => ({
+  exec: vi.fn(),
   execRequired: vi.fn(),
 }));
 
@@ -30,29 +31,87 @@ vi.mock('../../shared/monochange-cli', () => ({
   resolveMonochange: vi.fn(),
 }));
 
-import { execRequired } from '../../shared/exec';
+import { exec, execRequired } from '../../shared/exec';
 import { parseMixedOutput } from '../../shared/json';
 import { resolveMonochange } from '../../shared/monochange-cli';
 
 const mockExec = vi.mocked(execRequired);
+const mockProbe = vi.mocked(exec);
 const mockResolve = vi.mocked(resolveMonochange);
 const mockParse = vi.mocked(parseMixedOutput);
 const mockCore = vi.mocked(core);
 const mockGithub = vi.mocked(github);
 
+const MODERN_HELP = [
+  'Open or update the hosted release request from prepared release state',
+  '',
+  'Usage: monochange step open-release-request [OPTIONS]',
+  '',
+  'Options:',
+  '      --format <FORMAT>                Output format for the command result [possible values: text, json]',
+  '      --refresh                        Explicitly re-cut an already-open frozen release cut from the latest base commit',
+  '      --cohort <COHORT>                Release cohort to prepare',
+  '      --pull-request <PULL_REQUEST>    Pull request to refresh',
+  '  -h, --help                           Print help',
+  '',
+  'Examples:',
+  '  monochange step open-release-request --dry-run --format json',
+  '',
+  'Notes:',
+  '  - Use --pull-request to scope refresh comments.',
+].join('\n');
+
+const LEGACY_HELP = [
+  'Open or update the hosted release request from prepared release state',
+  '',
+  'Usage: monochange step open-release-request [OPTIONS]',
+  '',
+  'Options:',
+  '      --format <FORMAT>                Output format for the command result [possible values: text, json]',
+  '      --from <FROM>                    Git ref to use as the release source',
+  '      --refresh                        Explicitly re-cut an already-open frozen release cut from the latest base commit',
+  '      --banner-only                    Update only the status banner on an already-open cut PR',
+  '  -h, --help                           Print help',
+  '',
+  'Examples:',
+  '  monochange step open-release-request --refresh --pull-request 42 --format json',
+  '',
+  'Notes:',
+  '  - Prose mentioning --cohort or --pull-request does not advertise those options.',
+].join('\n');
+
 function setCommentContext(options: {
   actor?: string;
   body?: unknown;
   isPullRequest?: boolean;
+  number?: unknown;
 }): void {
+  const issue =
+    options.isPullRequest === false
+      ? {}
+      : {
+          ...(Object.hasOwn(options, 'number') ? { number: options.number } : { number: 42 }),
+          pull_request: {},
+        };
+
   Object.assign(mockGithub.context, {
     actor: options.actor ?? 'octocat',
     eventName: 'issue_comment',
     payload: {
       comment: options.body === undefined ? undefined : { body: options.body },
-      issue: options.isPullRequest === false ? {} : { pull_request: {} },
+      issue,
     },
     repo: { owner: 'monochange', repo: 'actions' },
+  });
+}
+
+function setInputs(values: Record<string, string> = {}): void {
+  mockCore.getInput.mockImplementation((name) => {
+    if (Object.hasOwn(values, name)) {
+      return values[name] ?? '';
+    }
+
+    return name === 'github-token' ? 'secret-token' : '';
   });
 }
 
@@ -83,6 +142,7 @@ describe('runReleasePr', () => {
       source: 'existing-monochange',
       version: '1.0.0',
     });
+    mockProbe.mockResolvedValue({ exitCode: 0, stderr: '', stdout: MODERN_HELP });
     mockExec.mockResolvedValue('{"number":42}');
     mockParse.mockReturnValue({
       baseBranch: 'main',
@@ -275,6 +335,7 @@ describe('runReleasePr', () => {
     await runReleasePr();
 
     expect(mockExec).not.toHaveBeenCalled();
+    expect(mockProbe).not.toHaveBeenCalled();
     expect(mockCore.setSecret).not.toHaveBeenCalled();
     expect(mockCore.exportVariable).not.toHaveBeenCalled();
     expect(mockCore.info).toHaveBeenCalledWith(expect.stringContaining('--cohort backend'));
@@ -336,6 +397,7 @@ describe('runReleasePr', () => {
       ],
       { cwd: '.' },
     );
+    expect(mockProbe).not.toHaveBeenCalled();
   });
 
   it('accepts minimum-reviewer-permission=write for /refresh comments', async () => {
@@ -351,7 +413,7 @@ describe('runReleasePr', () => {
 
     expect(mockExec).toHaveBeenCalledWith(
       'monochange',
-      ['step', 'open-release-request', '--format', 'json', '--refresh'],
+      ['step', 'open-release-request', '--format', 'json', '--refresh', '--pull-request', '42'],
       expect.objectContaining({ cwd: '.' }),
     );
   });
@@ -368,7 +430,7 @@ describe('runReleasePr', () => {
 
     expect(mockExec).toHaveBeenCalledWith(
       'monochange',
-      ['step', 'open-release-request', '--format', 'json', '--refresh'],
+      ['step', 'open-release-request', '--format', 'json', '--refresh', '--pull-request', '42'],
       expect.any(Object),
     );
 
@@ -384,6 +446,7 @@ describe('runReleasePr', () => {
       'Actor `octocat` has `write` permission, which does not meet required `maintain` permission for `/refresh`.',
     );
     expect(mockExec).not.toHaveBeenCalled();
+    expect(mockProbe).not.toHaveBeenCalled();
   });
 
   it('falls back to data.permission when role_name is absent and supports push/admin', async () => {
@@ -400,7 +463,7 @@ describe('runReleasePr', () => {
 
     expect(mockExec).toHaveBeenCalledWith(
       'monochange',
-      ['step', 'open-release-request', '--format', 'json', '--refresh'],
+      ['step', 'open-release-request', '--format', 'json', '--refresh', '--pull-request', '42'],
       expect.any(Object),
     );
 
@@ -440,5 +503,408 @@ describe('runReleasePr', () => {
 
     setCommentContext({ body: '/refresh' });
     await expect(runReleasePr()).rejects.toThrow('Input `github-token` is required');
+  });
+
+  it('uses the authorized payload issue number to scope refresh and ignores comment text', async () => {
+    setCommentContext({ body: '/refresh 999', number: 7 });
+    setInputs({ 'working-directory': 'packages/app' });
+    mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
+
+    await runReleasePr();
+
+    expect(mockProbe).toHaveBeenCalledTimes(1);
+    expect(mockProbe).toHaveBeenCalledWith(
+      'monochange',
+      ['step', 'open-release-request', '--help'],
+      { cwd: 'packages/app', ignoreReturnCode: true },
+    );
+    expect(mockExec).toHaveBeenCalledTimes(1);
+    expect(mockExec).toHaveBeenCalledWith(
+      'monochange',
+      ['step', 'open-release-request', '--format', 'json', '--refresh', '--pull-request', '7'],
+      expect.objectContaining({ cwd: 'packages/app' }),
+    );
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('release-request-number', '42');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+  });
+
+  it('forwards an explicit cohort together with numbered refresh on capable CLIs', async () => {
+    setCommentContext({ body: '/refresh', number: 11 });
+    setInputs({ cohort: 'backend' });
+    mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
+    mockParse.mockReturnValue({
+      cohort: 'backend',
+      headBranch: 'monochange/release/backend',
+      number: 42,
+      url: 'https://github.com/monochange/actions/pull/42',
+    });
+
+    await runReleasePr();
+
+    expect(mockExec).toHaveBeenCalledWith(
+      'monochange',
+      [
+        'step',
+        'open-release-request',
+        '--format',
+        'json',
+        '--refresh',
+        '--pull-request',
+        '11',
+        '--cohort',
+        'backend',
+      ],
+      expect.objectContaining({ cwd: '.' }),
+    );
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', 'backend');
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['null', null],
+    ['string', '42'],
+    ['zero', 0],
+    ['negative', -1],
+    ['fractional', 1.5],
+    ['NaN', Number.NaN],
+    ['infinite', Number.POSITIVE_INFINITY],
+    ['unsafe', Number.MAX_SAFE_INTEGER + 1],
+  ])('rejects an invalid issue_comment payload issue number (%s)', async (_label, number) => {
+    setCommentContext({ body: '/refresh 999', number });
+    setInputs();
+    mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
+
+    await expect(runReleasePr()).rejects.toThrow(
+      /^This workflow was triggered by an authorized pull request comment, but GitHub context\.payload\.issue\.number must be a positive safe integer\.$/,
+    );
+    expect(mockResolve).not.toHaveBeenCalled();
+    expect(mockProbe).not.toHaveBeenCalled();
+    expect(mockExec).not.toHaveBeenCalled();
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+  });
+
+  it('authorizes before validating the issue_comment payload issue number', async () => {
+    setCommentContext({ body: '/refresh', number: 0 });
+    setInputs();
+    mockCollaboratorPermission({ permission: 'read', role_name: 'read' });
+
+    await expect(runReleasePr()).rejects.toThrow('does not meet required `maintain` permission');
+    expect(mockResolve).not.toHaveBeenCalled();
+    expect(mockProbe).not.toHaveBeenCalled();
+    expect(mockExec).not.toHaveBeenCalled();
+  });
+
+  it('accepts an exact --pull-request option advertised on stderr', async () => {
+    setCommentContext({ body: '/refresh', number: 5 });
+    setInputs();
+    mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
+    mockProbe.mockResolvedValue({
+      exitCode: 0,
+      stderr: [
+        'Options:',
+        '      --refresh                        Explicitly re-cut an open cut',
+        '      --pull-request <PULL_REQUEST>    Pull request to refresh',
+        '  -h, --help                           Print help',
+      ].join('\n'),
+      stdout: [
+        'Open or update the hosted release request from prepared release state',
+        '',
+        'Examples:',
+        '  monochange step open-release-request --refresh --pull-request 5',
+      ].join('\n'),
+    });
+
+    await runReleasePr();
+
+    expect(mockExec).toHaveBeenCalledWith(
+      'monochange',
+      ['step', 'open-release-request', '--format', 'json', '--refresh', '--pull-request', '5'],
+      expect.objectContaining({ cwd: '.' }),
+    );
+  });
+
+  it('parses advertised options that include a short form and comma', async () => {
+    setCommentContext({ body: '/refresh', number: 5 });
+    setInputs();
+    mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
+    mockProbe.mockResolvedValue({
+      exitCode: 0,
+      stderr: '',
+      stdout: [
+        'Options:',
+        '  -r, --refresh                        Explicitly re-cut an open cut',
+        '  -p, --pull-request <PULL_REQUEST>    Pull request to refresh',
+        '  -h, --help                           Print help',
+      ].join('\n'),
+    });
+
+    await runReleasePr();
+
+    expect(mockExec).toHaveBeenCalledWith(
+      'monochange',
+      ['step', 'open-release-request', '--format', 'json', '--refresh', '--pull-request', '5'],
+      expect.objectContaining({ cwd: '.' }),
+    );
+  });
+
+  it('ignores prose and example option tokens when parsing capability', async () => {
+    setCommentContext({ body: '/refresh', number: 5 });
+    setInputs();
+    mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
+    mockProbe.mockResolvedValue({
+      exitCode: 0,
+      stderr: '',
+      stdout: [
+        'Open or update the hosted release request from prepared release state',
+        '',
+        'Usage: monochange step open-release-request [OPTIONS]',
+        '',
+        'Options:',
+        '      --format <FORMAT>                Output format for the command result',
+        '  -h, --help                           Print help',
+        '',
+        'Examples:',
+        '  monochange step open-release-request --refresh --pull-request 5 --cohort backend',
+        '',
+        'Notes:',
+        '  - Prose mentioning --refresh, --pull-request, or --cohort does not advertise options.',
+      ].join('\n'),
+    });
+
+    await expect(runReleasePr()).rejects.toThrow(
+      /^Cannot scope authorized `\/refresh` refresh for pull request #5 with monochange 1\.0\.0: `step open-release-request --help` does not advertise `--refresh`, `--pull-request`\. Upgrade monochange to a release that supports `step open-release-request --refresh --pull-request <n>`\. Refusing to fall back to an unscoped refresh\.$/,
+    );
+    expect(mockProbe).toHaveBeenCalledTimes(1);
+    expect(mockExec).not.toHaveBeenCalled();
+  });
+
+  it('requires exact option names and ignores --pull-request lookalikes', async () => {
+    setCommentContext({ body: '/refresh', number: 5 });
+    setInputs();
+    mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
+    mockProbe.mockResolvedValue({
+      exitCode: 0,
+      stderr: '',
+      stdout: [
+        'Options:',
+        '      --refresh                        Explicitly re-cut an open cut',
+        '      --cohort <COHORT>                Release cohort to prepare',
+        '      --pull-request-id <ID>           Pull request identifier',
+        '  -h, --help                           Print help',
+        '',
+        'Notes:',
+        '  - Prose mentioning --pull-request does not advertise the option.',
+      ].join('\n'),
+    });
+
+    await expect(runReleasePr()).rejects.toThrow(
+      /^Cannot scope authorized `\/refresh` refresh for pull request #5 with monochange 1\.0\.0: `step open-release-request --help` does not advertise `--pull-request`\. Upgrade monochange to a release that supports `step open-release-request --refresh --pull-request <n>`\. Refusing to fall back to an unscoped refresh\.$/,
+    );
+    expect(mockProbe).toHaveBeenCalledTimes(1);
+    expect(mockExec).not.toHaveBeenCalled();
+  });
+
+  it('requires --refresh as well as --pull-request for numbered refresh', async () => {
+    setCommentContext({ body: '/refresh', number: 21 });
+    setInputs();
+    mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
+    mockProbe.mockResolvedValue({
+      exitCode: 0,
+      stderr: '',
+      stdout: [
+        'Options:',
+        '      --pull-request <PULL_REQUEST>    Pull request to refresh',
+        '      --cohort <COHORT>                Release cohort to prepare',
+        '      --refresh-all                    Refresh everything',
+        '  -h, --help                           Print help',
+        '',
+        'Examples:',
+        '  monochange step open-release-request --refresh --pull-request 21 --cohort backend',
+      ].join('\n'),
+    });
+
+    await expect(runReleasePr()).rejects.toThrow(
+      /^Cannot scope authorized `\/refresh` refresh for pull request #21 with monochange 1\.0\.0: `step open-release-request --help` does not advertise `--refresh`\. Upgrade monochange to a release that supports `step open-release-request --refresh --pull-request <n>`\. Refusing to fall back to an unscoped refresh\.$/,
+    );
+    expect(mockProbe).toHaveBeenCalledTimes(1);
+    expect(mockExec).not.toHaveBeenCalled();
+  });
+
+  it('requires --cohort when an explicit cohort is configured', async () => {
+    setCommentContext({ body: '/refresh', number: 11 });
+    setInputs({ cohort: 'backend' });
+    mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
+    mockProbe.mockResolvedValue({
+      exitCode: 0,
+      stderr: '',
+      stdout: [
+        'Options:',
+        '      --refresh                        Explicitly re-cut an open cut',
+        '      --pull-request <PULL_REQUEST>    Pull request to refresh',
+        '      --cohort-id <COHORT_ID>          Cohort identifier',
+        '  -h, --help                           Print help',
+        '',
+        'Notes:',
+        '  - Mentioning --cohort in prose does not advertise the option.',
+      ].join('\n'),
+    });
+
+    await expect(runReleasePr()).rejects.toThrow(
+      /^Cannot scope authorized `\/refresh` refresh for pull request #11 with monochange 1\.0\.0: `step open-release-request --help` does not advertise `--cohort`\. Upgrade monochange to a release that supports `step open-release-request --refresh --pull-request <n>` and `--cohort <id>`\. Refusing to fall back to an unscoped refresh\.$/,
+    );
+    expect(mockProbe).toHaveBeenCalledTimes(1);
+    expect(mockExec).not.toHaveBeenCalled();
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+  });
+
+  it('does not treat a --refresh lookalike as legacy refresh support', async () => {
+    setCommentContext({ body: '/refresh', number: 5 });
+    setInputs();
+    mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
+    mockProbe.mockResolvedValue({
+      exitCode: 0,
+      stderr: '',
+      stdout: [
+        'Options:',
+        '      --refresh-all                    Refresh everything',
+        '      --format <FORMAT>                Output format for the command result',
+        '  -h, --help                           Print help',
+        '',
+        'Examples:',
+        '  monochange step open-release-request --refresh --pull-request 5',
+      ].join('\n'),
+    });
+
+    await expect(runReleasePr()).rejects.toThrow(
+      /^Cannot scope authorized `\/refresh` refresh for pull request #5 with monochange 1\.0\.0: `step open-release-request --help` does not advertise `--refresh`, `--pull-request`\. Upgrade monochange to a release that supports `step open-release-request --refresh --pull-request <n>`\. Refusing to fall back to an unscoped refresh\.$/,
+    );
+    expect(mockExec).not.toHaveBeenCalled();
+  });
+
+  it('allows the legacy unnumbered refresh only when help confirms --refresh alone', async () => {
+    setCommentContext({ body: '/refresh', number: 21 });
+    setInputs();
+    mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
+    mockProbe.mockResolvedValue({ exitCode: 0, stderr: '', stdout: LEGACY_HELP });
+
+    await runReleasePr();
+
+    expect(mockProbe).toHaveBeenCalledTimes(1);
+    expect(mockExec).toHaveBeenCalledTimes(1);
+    expect(mockExec).toHaveBeenCalledWith(
+      'monochange',
+      ['step', 'open-release-request', '--format', 'json', '--refresh'],
+      expect.objectContaining({ cwd: '.' }),
+    );
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'success');
+  });
+
+  it('refuses legacy unnumbered refresh when an explicit cohort is set', async () => {
+    setCommentContext({ body: '/refresh', number: 21 });
+    setInputs({ cohort: 'backend' });
+    mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
+    mockProbe.mockResolvedValue({ exitCode: 0, stderr: '', stdout: LEGACY_HELP });
+
+    await expect(runReleasePr()).rejects.toThrow(
+      /^Cannot scope authorized `\/refresh` refresh for pull request #21 with monochange 1\.0\.0: `step open-release-request --help` does not advertise `--pull-request`, `--cohort`\. Upgrade monochange to a release that supports `step open-release-request --refresh --pull-request <n>` and `--cohort <id>`\. Refusing to fall back to an unscoped refresh\.$/,
+    );
+    expect(mockProbe).toHaveBeenCalledTimes(1);
+    expect(mockExec).not.toHaveBeenCalled();
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+  });
+
+  it('refuses unscoped refresh when help advertises --cohort without --pull-request', async () => {
+    setCommentContext({ body: '/refresh', number: 21 });
+    setInputs();
+    mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
+    mockProbe.mockResolvedValue({
+      exitCode: 0,
+      stderr: '',
+      stdout: [
+        'Options:',
+        '      --refresh                        Explicitly re-cut an open cut',
+        '      --cohort <COHORT>                Release cohort to prepare',
+        '  -h, --help                           Print help',
+        '',
+        'Examples:',
+        '  monochange step open-release-request --refresh --pull-request 21 --cohort backend',
+      ].join('\n'),
+    });
+
+    await expect(runReleasePr()).rejects.toThrow(
+      /^Cannot scope authorized `\/refresh` refresh for pull request #21 with monochange 1\.0\.0: `step open-release-request --help` does not advertise `--pull-request`\. Upgrade monochange to a release that supports `step open-release-request --refresh --pull-request <n>`\. Refusing to fall back to an unscoped refresh\.$/,
+    );
+    expect(mockProbe).toHaveBeenCalledTimes(1);
+    expect(mockExec).not.toHaveBeenCalled();
+  });
+
+  it('does not run refresh when the help probe fails even if output mentions flags', async () => {
+    setCommentContext({ body: '/refresh', number: 21 });
+    setInputs();
+    mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
+    mockProbe.mockResolvedValue({
+      exitCode: 2,
+      stderr: 'help failed',
+      stdout: '      --refresh\n      --pull-request <NUMBER>',
+    });
+
+    await expect(runReleasePr()).rejects.toThrow(
+      /^Cannot scope authorized `\/refresh` refresh for pull request #21 with monochange 1\.0\.0: `step open-release-request --help` exited with code 2\. Upgrade monochange to a release that supports `step open-release-request --refresh --pull-request <n>`\. Refusing to fall back to an unscoped refresh\.$/,
+    );
+    expect(mockProbe).toHaveBeenCalledTimes(1);
+    expect(mockExec).not.toHaveBeenCalled();
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+  });
+
+  it.each([
+    ['Error', new Error('spawn failed')],
+    ['plain string', 'spawn failed'],
+  ])('does not run refresh when the help probe rejects with %s', async (_label, rejection) => {
+    setCommentContext({ body: '/refresh', number: 21 });
+    setInputs();
+    mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
+    mockProbe.mockRejectedValue(rejection);
+
+    await expect(runReleasePr()).rejects.toThrow(
+      /^Cannot scope authorized `\/refresh` refresh for pull request #21 with monochange 1\.0\.0: `step open-release-request --help` failed: spawn failed\. Upgrade monochange to a release that supports `step open-release-request --refresh --pull-request <n>`\. Refusing to fall back to an unscoped refresh\.$/,
+    );
+    expect(mockProbe).toHaveBeenCalledTimes(1);
+    expect(mockExec).not.toHaveBeenCalled();
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+  });
+
+  it('does not retry or fall back after the numbered refresh command fails', async () => {
+    setCommentContext({ body: '/refresh', number: 42 });
+    setInputs();
+    mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
+    mockExec.mockRejectedValue(new Error('numbered refresh failed'));
+
+    await expect(runReleasePr()).rejects.toThrow('numbered refresh failed');
+    expect(mockProbe).toHaveBeenCalledTimes(1);
+    expect(mockExec).toHaveBeenCalledTimes(1);
+    expect(mockExec).toHaveBeenCalledWith(
+      'monochange',
+      ['step', 'open-release-request', '--format', 'json', '--refresh', '--pull-request', '42'],
+      expect.any(Object),
+    );
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
+  });
+
+  it('probes capability but never runs the mutating command on an authorized comment dry-run', async () => {
+    setCommentContext({ body: '/refresh', number: 17 });
+    setInputs({ 'dry-run': 'true' });
+    mockCollaboratorPermission({ permission: 'admin', role_name: 'admin' });
+
+    await runReleasePr();
+
+    expect(mockProbe).toHaveBeenCalledTimes(1);
+    expect(mockExec).not.toHaveBeenCalled();
+    expect(mockCore.setSecret).not.toHaveBeenCalled();
+    expect(mockCore.info).toHaveBeenCalledWith(
+      expect.stringContaining('--refresh --pull-request 17'),
+    );
+    expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'dry-run');
+    expect(mockCore.setOutput).toHaveBeenCalledWith('cohort', '');
   });
 });
