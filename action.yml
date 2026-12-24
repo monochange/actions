@@ -350,6 +350,10 @@ outputs:
     description: 'Release pull request head branch reported by hosted-release.'
   base-branch:
     description: 'Release pull request base branch reported by hosted-release.'
+  release-request-number:
+    description: 'For release-pr and open-release-request, the PR number. With monochange 0.27.0 or older, only set for a frozen cut that was already open.'
+  release-request-url:
+    description: 'For release-pr and open-release-request, the PR URL. With monochange 0.27.0 or older, only set for a frozen cut that was already open.'
   commit-sha:
     description: 'Release commit SHA that hosted-release created on the release branch.'
   verified:
