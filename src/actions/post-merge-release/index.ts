@@ -17,6 +17,7 @@ import {
   isNonHeadRef,
   preflightPublishPackagesRef,
 } from '../../shared/publish-ref';
+import { cliDiagnostics, missingRecordSummary } from '../../shared/release-record-diagnostics';
 import {
   openReleaseRequest,
   releaseRequestCommands,
@@ -292,7 +293,16 @@ export async function runPostMergeRelease(): Promise<void> {
 
   core.info(`Using monochange ${monochange.version} from ${monochange.source}`);
 
-  const recordArgs = ['step', 'release-record', '--from', inputs.ref, '--format', 'json'];
+  const recordArgs = [
+    'step',
+    'release-record',
+    '--from',
+    inputs.ref,
+    '--format',
+    'json',
+    '--progress-format',
+    'json',
+  ];
   const tagArgs = ['step', 'tag-release', '--from', inputs.ref];
   const publishReleaseArgs = buildPublishReleaseArgs(inputs.ref);
 
@@ -346,10 +356,20 @@ export async function runPostMergeRelease(): Promise<void> {
   };
 
   // 1. Inspect release record
-  const recordStdout = await runCli(recordArgs);
-  const record = parseMixedOutput(recordStdout);
+  let record: unknown;
 
-  if (record === undefined || record === null) {
+  try {
+    record = parseMixedOutput(await runCli(recordArgs));
+  } catch (error) {
+    if (!(error instanceof Error) || !missingRecordSummary(cliDiagnostics(error.message))) {
+      setEmptyReleaseOutputs();
+      throw error;
+    }
+
+    record = null;
+  }
+
+  if (record === null) {
     core.info('No release record found for the given ref. Skipping.');
     setNonPublishingOutputs('skipped');
 

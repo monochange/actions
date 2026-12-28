@@ -4,6 +4,7 @@
   "ignorePatterns": [
     "dist/**",
     "coverage/**",
+    "/changelog.md",
     "node_modules/**",
     "pnpm-lock.yaml",
     ".monochange/**"

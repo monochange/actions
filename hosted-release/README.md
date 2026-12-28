@@ -77,7 +77,7 @@ The release branch is `<branch_prefix>/release` from monochange 0.19.0. Older ve
 
 `cohort` selects the release cohort to prepare, commit, and open. The trimmed value must be a lowercase named cohort id (`^[a-z0-9]+(?:[-_][a-z0-9]+)*$`) or `default`, with `all` and `release` reserved. The action forwards it as `--cohort <id>` to every release step, or to `release-command`, including in a dry-run. A repository with cohorts requires it. Leave `cohort` empty to preserve the existing arguments.
 
-Cohort selection requires a cohort-capable monochange CLI. The action's pinned 0.26.0 CLI predates it, so install a newer one on `PATH`. A CLI response that conflicts with the selector fails the action before the built-in steps commit anything.
+The pinned monochange 0.27.1 CLI supports cohort selection. If you supply a CLI on `PATH`, make sure it supports `--cohort`. A CLI response that conflicts with the selector fails the action before the built-in steps commit anything.
 
 ```yaml
 - uses: monochange/actions/hosted-release@v0

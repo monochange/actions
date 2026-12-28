@@ -127,6 +127,8 @@ describe('runPostMergeRelease', () => {
       'HEAD',
       '--format',
       'json',
+      '--progress-format',
+      'json',
     ]);
     expect(mockExec).toHaveBeenCalledWith('monochange', ['step', 'tag-release', '--from', 'HEAD']);
     expect(mockExec).toHaveBeenCalledWith('monochange', ['step', 'publish-release']);
@@ -261,6 +263,8 @@ describe('runPostMergeRelease', () => {
       'origin/main',
       '--format',
       'json',
+      '--progress-format',
+      'json',
     ]);
     expect(mockExec).toHaveBeenCalledWith('monochange', [
       'step',
@@ -320,6 +324,8 @@ describe('runPostMergeRelease', () => {
       'origin/main',
       '--format',
       'json',
+      '--progress-format',
+      'json',
     ]);
     expect(mockExec).toHaveBeenCalledWith('monochange', [
       'step',
@@ -374,6 +380,8 @@ describe('runPostMergeRelease', () => {
       '--from',
       'origin/main',
       '--format',
+      'json',
+      '--progress-format',
       'json',
     ]);
     expect(mockCore.setOutput).not.toHaveBeenCalledWith('tagged', 'true');
@@ -436,7 +444,15 @@ describe('runPostMergeRelease', () => {
       if (name === 'publish-packages') return 'true';
       return '';
     });
-    mockParse.mockReturnValue(undefined);
+    mockExec.mockRejectedValueOnce(
+      new Error(
+        JSON.stringify({
+          event: 'diagnostic',
+          code: 'release.record_failed',
+          summary: 'no monochange release record found in first-parent ancestry from `origin/main`',
+        }),
+      ),
+    );
 
     await runPostMergeRelease();
 
@@ -460,7 +476,7 @@ describe('runPostMergeRelease', () => {
     expect(mockExec).not.toHaveBeenCalled();
     expect(mockExecRaw).not.toHaveBeenCalled();
     expect(mockCore.info).toHaveBeenCalledWith(
-      'Dry-run: would run `monochange step release-record --from origin/main --format json`',
+      'Dry-run: would run `monochange step release-record --from origin/main --format json --progress-format json`',
     );
     expect(mockCore.info).toHaveBeenCalledWith(
       'Dry-run: would run `monochange step tag-release --from origin/main`',
@@ -474,8 +490,24 @@ describe('runPostMergeRelease', () => {
     expect(mockCore.setOutput).toHaveBeenCalledWith('result', 'dry-run');
   });
 
-  it('skips when no release record found', async () => {
+  it.each([
+    new Error('{"event":"diagnostic","code":"release.record_failed","summary":"invalid record"}'),
+    'unexpected failure',
+  ])('propagates record errors before publishing (%s)', async (error) => {
+    mockExec.mockRejectedValueOnce(error);
+    await expect(runPostMergeRelease()).rejects.toBe(error);
+    expect(mockExec).toHaveBeenCalledTimes(1);
+    expect(mockCore.setOutput).toHaveBeenCalledWith('tags', '{}');
+  });
+
+  it('rejects unreadable record output before tagging', async () => {
     mockParse.mockReturnValue(undefined);
+    await expect(runPostMergeRelease()).rejects.toThrow('Malformed release record');
+    expect(mockExec).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips when no release record found', async () => {
+    mockParse.mockReturnValue(null);
 
     await runPostMergeRelease();
 
@@ -536,6 +568,8 @@ describe('runPostMergeRelease', () => {
       '--from',
       'HEAD',
       '--format',
+      'json',
+      '--progress-format',
       'json',
     ]);
     expect(mockExec).toHaveBeenCalledWith('monochange', ['step', 'tag-release', '--from', 'HEAD']);
@@ -965,6 +999,8 @@ describe('runPostMergeRelease', () => {
       'origin/main',
       '--format',
       'json',
+      '--progress-format',
+      'json',
     ]);
     expect(mockExecRaw).not.toHaveBeenCalled();
     expect(mockCore.info).toHaveBeenCalledWith(
@@ -1258,6 +1294,8 @@ describe('runPostMergeRelease', () => {
         '--from',
         'origin/main',
         '--format',
+        'json',
+        '--progress-format',
         'json',
       ]);
       expect(mockExecRaw).not.toHaveBeenCalled();

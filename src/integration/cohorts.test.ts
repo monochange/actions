@@ -22,10 +22,10 @@ strategy = "cut"
 members = ["web"]
 `;
 
-/** The pinned CLI predates cohorts and the skip for untagged cuts, so these need a newer one. */
-describe
-  .runIf(process.env.MONOCHANGE_TEST_CLI)
-  .concurrent('release cohorts with the real CLI', { timeout: 60_000 }, () => {
+describe.concurrent(
+  'release cohorts and numbered refreshes with the pinned monochange CLI',
+  { timeout: 60_000 },
+  () => {
     const cohorts = config('', COHORTS);
     const both = { ...changeset('app'), ...changeset('web') };
 
@@ -252,7 +252,9 @@ ${COHORTS}`,
       const result = await repository.action(
         'post-merge-release',
         await repository.checkout(base),
-        { inputs: { 'open-next-cut': 'true' } },
+        {
+          inputs: { 'open-next-cut': 'true' },
+        },
       );
 
       expect(result.status, result.stdout).toBe(0);
@@ -263,4 +265,5 @@ ${COHORTS}`,
         state: 'open',
       });
     });
-  });
+  },
+);

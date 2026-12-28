@@ -2,15 +2,19 @@ packages:
   - .
 
 minimumReleaseAgeExclude:
-  - '@monochange/cli-darwin-arm64@0.26.0'
-  - '@monochange/cli-darwin-x64@0.26.0'
-  - '@monochange/cli-linux-arm64-gnu@0.26.0'
-  - '@monochange/cli-linux-arm64-musl@0.26.0'
-  - '@monochange/cli-linux-x64-gnu@0.26.0'
-  - '@monochange/cli-linux-x64-musl@0.26.0'
-  - '@monochange/cli-win32-arm64-msvc@0.26.0'
-  - '@monochange/cli-win32-x64-msvc@0.26.0'
-  - '@monochange/cli@0.26.0'
+  - '@monochange/cli-darwin-arm64@0.27.1'
+  - '@monochange/cli-darwin-x64@0.27.1'
+  - '@monochange/cli-linux-arm64-gnu@0.27.1'
+  - '@monochange/cli-linux-arm64-musl@0.27.1'
+  - '@monochange/cli-linux-x64-gnu@0.27.1'
+  - '@monochange/cli-linux-x64-musl@0.27.1'
+  - '@monochange/cli-win32-arm64-msvc@0.27.1'
+  - '@monochange/cli-win32-x64-msvc@0.27.1'
+  - '@monochange/cli@0.27.1'
+
+# The platform packages already contain the binary. CI verifies it directly.
+allowBuilds:
+  '@monochange/cli': false
 
 overrides:
   tinypool: ^2.1.2

@@ -48,7 +48,7 @@ const mockGithub = vi.mocked(github);
 
 /**
  * What a real monochange CLI printed for `step open-release-request --format json`.
- * The `handwritten-` files follow the contract of a CLI that doesn't exist yet.
+ * The `handwritten-` fixture isolates the number and URL fields added in 0.27.1.
  */
 function cliOutput(name: string): string {
   return readFileSync(
