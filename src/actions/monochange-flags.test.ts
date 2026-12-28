@@ -239,15 +239,15 @@ function readCliSurface(): Map<string, Set<string>> {
 const surface = readCliSurface();
 
 /**
- * Read the safe `--help` flag surface from an optional real monochange binary.
- * Set MONOCHANGE_REAL_CLI=/path/to/monochange to run the non-HEAD ref matrix.
+ * Read the safe `--help` flag surface from the pinned monochange binary.
+ * Set MONOCHANGE_REAL_CLI=/path/to/monochange to check a different version.
  */
-function readOptionalRealCliHelpSurface(): Map<string, Set<string>> | undefined {
-  const binary = process.env.MONOCHANGE_REAL_CLI?.trim();
-
-  if (!binary) {
-    return undefined;
-  }
+function readRealCliHelpSurface(): Map<string, Set<string>> {
+  const binary =
+    process.env.MONOCHANGE_REAL_CLI?.trim() ??
+    resolveNativeCliBinary(
+      dirname(createRequire(import.meta.url).resolve('@monochange/cli/package.json')),
+    );
 
   const helpSurface = new Map<string, Set<string>>();
 
@@ -293,7 +293,7 @@ function readOptionalRealCliHelpSurface(): Map<string, Set<string>> | undefined 
   return helpSurface;
 }
 
-const realCliSurface = readOptionalRealCliHelpSurface();
+const realCliSurface = readRealCliHelpSurface();
 
 const mockCore = vi.mocked(core);
 const mockExec = vi.mocked(exec);
@@ -415,7 +415,7 @@ describe('monochange action flags match the pinned CLI', () => {
     mockResolve.mockResolvedValue({
       command: 'monochange',
       source: 'existing-monochange',
-      version: 'monochange 0.26.0',
+      version: 'monochange 0.27.1',
     });
     mockExec.mockImplementation(async (command, args) => {
       if (command === 'monochange') {
@@ -498,6 +498,8 @@ describe('monochange action flags match the pinned CLI', () => {
       '--from',
       'origin/main',
       '--format',
+      'json',
+      '--progress-format',
       'json',
     ]);
     expect(commands).toContainEqual(['step', 'tag-release', '--from', 'origin/main']);
@@ -585,6 +587,7 @@ describe('monochange action flags match the pinned CLI', () => {
 
   it('covers hosted-release', async () => {
     inputs = {
+      cohort: 'backend',
       from: 'origin/main',
       'github-token': 'gh-token',
       refresh: 'true',
@@ -645,6 +648,7 @@ describe('monochange action flags match the pinned CLI', () => {
   it('covers release-pr', async () => {
     inputs = {
       'banner-only': 'true',
+      cohort: 'backend',
       format: 'json',
       from: 'origin/main',
       refresh: 'true',
@@ -673,6 +677,7 @@ describe('monochange action flags match the pinned CLI', () => {
     };
 
     await runSyncRelease();
+    expectCapturedCommandsToMatchCli();
 
     commands = [];
     inputs = {
@@ -697,9 +702,7 @@ describe('monochange action flags match the pinned CLI', () => {
   });
 });
 
-const describeRealCli = realCliSurface ? describe : describe.skip;
-
-describeRealCli('monochange action flags match the optional real CLI', () => {
+describe('monochange action flags match real CLI help', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     inputs = {};
@@ -711,7 +714,7 @@ describeRealCli('monochange action flags match the optional real CLI', () => {
     mockResolve.mockResolvedValue({
       command: 'monochange',
       source: 'existing-monochange',
-      version: 'monochange 0.27.0',
+      version: 'monochange 0.27.1',
     });
     mockExec.mockImplementation(async (command, args) => {
       if (command === 'monochange') {
@@ -755,23 +758,11 @@ describeRealCli('monochange action flags match the optional real CLI', () => {
   });
 
   it('finds the new ref-forwarding flags in the real CLI help surface', () => {
-    const cliSurface = realCliSurface;
-
-    if (!cliSurface) {
-      throw new Error('MONOCHANGE_REAL_CLI is required for the real CLI matrix');
-    }
-
-    expect(cliSurface.get('step publish-packages')?.has('--from')).toBe(true);
-    expect(cliSurface.get('step publish-release')?.has('--from-ref')).toBe(true);
+    expect(realCliSurface.get('step publish-packages')?.has('--from')).toBe(true);
+    expect(realCliSurface.get('step publish-release')?.has('--from-ref')).toBe(true);
   });
 
   it('validates non-HEAD publish-packages generated arguments against the real CLI', async () => {
-    const cliSurface = realCliSurface;
-
-    if (!cliSurface) {
-      throw new Error('MONOCHANGE_REAL_CLI is required for the real CLI matrix');
-    }
-
     inputs = {
       ecosystem: 'cargo',
       format: 'json',
@@ -806,16 +797,10 @@ describeRealCli('monochange action flags match the optional real CLI', () => {
       '--all',
       '--stream-output',
     ]);
-    expectCapturedCommandsToMatchCli(cliSurface);
+    expectCapturedCommandsToMatchCli(realCliSurface);
   });
 
   it('validates non-HEAD post-merge-release generated arguments against the real CLI', async () => {
-    const cliSurface = realCliSurface;
-
-    if (!cliSurface) {
-      throw new Error('MONOCHANGE_REAL_CLI is required for the real CLI matrix');
-    }
-
     inputs = {
       ecosystem: 'cargo',
       format: 'json',
@@ -852,6 +837,6 @@ describeRealCli('monochange action flags match the optional real CLI', () => {
       '--all',
       '--stream-output',
     ]);
-    expectCapturedCommandsToMatchCli(cliSurface);
+    expectCapturedCommandsToMatchCli(realCliSurface);
   });
 });

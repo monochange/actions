@@ -1,5 +1,5 @@
 {
-  "$comment": "WRITTEN BY HAND, not printed by a CLI. It follows the contract for a CLI newer than 0.27.0, which adds `number` and `url` to `release_request`. Replace it with real output when that CLI exists.",
+  "$comment": "Minimal example of the release_request fields added in monochange 0.27.1. The release-pr integration tests also check real CLI responses.",
   "manifest": {
     "cohort": "frontend"
   },
