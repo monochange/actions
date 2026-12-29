@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
 import { parse } from 'yaml';
 
@@ -27,6 +27,87 @@ type ActionMetadata = Described & {
   inputs?: Record<string, Described & { default?: string; options?: string[] }>;
   outputs?: Record<string, Described>;
 };
+
+const inputReaderCall =
+  /\b(?:core\.)?(?:getInput|getOptionalInput|getBooleanInput|getOptionalBooleanInput|input|getBoolean|bool)\s*\(\s*(['"])([a-z0-9-]+)\1/gu;
+const requiredInputCall = /(?:core\.)?getInput\(\s*(['"])([a-z0-9-]+)\1\s*,\s*\{([^}]*)\}/gu;
+
+/** Resolve a relative TypeScript import from a source file. */
+function resolveRelativeImport(fromFile: string, specifier: string): string | undefined {
+  const base = resolve(dirname(fromFile), specifier);
+
+  for (const candidate of [base, `${base}.ts`, join(base, 'index.ts')]) {
+    if (existsSync(candidate) && statSync(candidate).isFile()) {
+      return candidate;
+    }
+  }
+
+  return undefined;
+}
+
+/** Collect a variant's implementation and every local module it imports. */
+function variantSourceFiles(variant: string): string[] {
+  const pending = [join(actionsDirectory, variant, 'index.ts')];
+  const files = new Set<string>();
+
+  while (pending.length > 0) {
+    const file = pending.pop();
+
+    if (file !== undefined && !files.has(file)) {
+      files.add(file);
+
+      const source = readFileSync(file, 'utf8');
+
+      for (const match of source.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/gu)) {
+        const specifier = match[1];
+
+        if (specifier?.startsWith('.')) {
+          const imported = resolveRelativeImport(file, specifier);
+
+          if (imported !== undefined && !files.has(imported)) {
+            pending.push(imported);
+          }
+        }
+      }
+    }
+  }
+
+  return [...files];
+}
+
+/** Find every input a variant reads and every input it reads as required. */
+function auditVariantInputs(variant: string): {
+  declared: Set<string>;
+  read: Set<string>;
+  required: Set<string>;
+} {
+  const metadata = parse(readFileSync(join(variant, 'action.yml'), 'utf8')) as ActionMetadata;
+  const read = new Set<string>();
+  const required = new Set<string>();
+
+  for (const file of variantSourceFiles(variant)) {
+    const source = readFileSync(file, 'utf8');
+
+    for (const match of source.matchAll(inputReaderCall)) {
+      const name = match[2];
+
+      if (name !== undefined) {
+        read.add(name);
+      }
+    }
+
+    for (const match of source.matchAll(requiredInputCall)) {
+      const name = match[2];
+      const options = match[3];
+
+      if (name !== undefined && options !== undefined && /required\s*:\s*true/u.test(options)) {
+        required.add(name);
+      }
+    }
+  }
+
+  return { declared: new Set(Object.keys(metadata.inputs ?? {})), read, required };
+}
 
 /** Collect every action-level, input, and output description with its metadata path. */
 function descriptions(metadata: ActionMetadata): [string, string][] {
@@ -126,9 +207,12 @@ describe('action metadata descriptions', () => {
       ).toBeDefined();
     }
     expect(root.inputs?.cohort).toBeDefined();
+    expect(root.inputs?.['merge-method']?.default).toBe('fast-forward');
     expect(root.outputs?.cohort).toBeDefined();
     expect(mergeAction.inputs?.cohort).toBeDefined();
     expect(mergeAction.outputs?.cohort).toBeDefined();
+    expect(mergeAction.inputs?.['merge-method']?.default).toBe('fast-forward');
+    expect(mergeAction.inputs?.['merge-method']?.options).toEqual(['fast-forward', 'cherry-pick']);
     expect(postMerge.outputs?.cohort).toBeDefined();
     expect(postMerge.outputs?.tags).toBeDefined();
 
@@ -146,6 +230,28 @@ describe('action metadata descriptions', () => {
         syncRelease.inputs?.[inputName],
         `sync-release/action.yml input ${inputName}`,
       ).toBeDefined();
+    }
+  });
+
+  it.each(variantDirectories)('%s declares every input its implementation reads', (variant) => {
+    const audit = auditVariantInputs(variant);
+
+    expect(
+      [...audit.read].filter((name) => !audit.declared.has(name)).toSorted(),
+      `${variant}/action.yml must declare every input read in src`,
+    ).toEqual([]);
+  });
+
+  it('declares every required variant input in the root action metadata', () => {
+    const root = parse(readFileSync('action.yml', 'utf8')) as ActionMetadata;
+
+    for (const variant of variantDirectories) {
+      for (const name of auditVariantInputs(variant).required) {
+        expect(
+          root.inputs?.[name],
+          `action.yml must declare required input \`${name}\` read by ${variant}`,
+        ).toBeDefined();
+      }
     }
   });
 });

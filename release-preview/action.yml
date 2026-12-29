@@ -26,6 +26,10 @@ inputs:
     description: 'Preview without mutating.'
     required: false
     default: 'false'
+  diff:
+    description: 'Whether release-preview should include a diff.'
+    required: false
+    default: 'true'
   output:
     description: 'Output artifact path.'
     required: false
