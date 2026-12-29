@@ -20,6 +20,10 @@ inputs:
   package:
     description: 'Comma-separated list of package names to scope the plan.'
     required: false
+  readiness:
+    description: 'Readiness artifact path used by publish-plan compatibility mode.'
+    required: false
+    default: '.monochange/publish-readiness.json'
   debug:
     description: 'Enable extra debug logging.'
     required: false

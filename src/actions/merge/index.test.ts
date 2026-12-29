@@ -27,7 +27,7 @@ function shellQuote(value: string): string {
 /** Run the shipped action with local Git/API stand-ins and a real shell hook. */
 async function runAction(
   options: {
-    inputs?: Record<string, string>;
+    inputs?: Record<string, string | undefined>;
     scenario?: Scenario;
   } = {},
 ) {
@@ -81,7 +81,7 @@ exit 0
     await writeFile(join(directory, name), '');
   }
 
-  const inputs = {
+  const inputs: Record<string, string | undefined> = {
     name: 'merge',
     'base-branch': 'main',
     comment: 'never',
@@ -116,7 +116,9 @@ exit 0
         ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'test-oidc-credential',
         MERGE_TEST_DIRECTORY: directory,
         ...Object.fromEntries(
-          Object.entries(inputs).map(([name, value]) => [`INPUT_${name.toUpperCase()}`, value]),
+          Object.entries(inputs).flatMap(([name, value]) =>
+            value === undefined ? [] : [[`INPUT_${name.toUpperCase()}`, value]],
+          ),
         ),
       },
     },
@@ -222,6 +224,16 @@ describe('published merge action preconditions', { timeout: 40_000 }, () => {
       expect(result.hookRan).toBe(false);
     },
   );
+
+  it('defaults merge-method to fast-forward when the input is omitted', async () => {
+    const result = await runAction({ inputs: { 'merge-method': undefined } });
+
+    expect(result.ok, result.stdout).toBe(true);
+    expect(result.events).toContain(
+      'git push --force-with-lease=refs/heads/release/next:head-sha origin rebased-sha:refs/heads/release/next',
+    );
+    expect(result.outputs).toContain('\nupdated\n');
+  });
 
   it('previews a divergent head without rebasing, pushing, or running hooks', async () => {
     const result = await runAction({ inputs: { 'dry-run': 'true' } });

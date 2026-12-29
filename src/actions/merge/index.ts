@@ -376,7 +376,7 @@ function readInputs(): MergeInputs {
     postUpdateWorkflow: getOptionalInput('post-update-workflow'),
     pullRequestNumber: parsePullRequestNumber(pullRequest),
     repository: core.getInput('repository', { required: true }).trim(),
-    mergeMethod: normalizeMergeMethod(core.getInput('merge-method', { required: true }).trim()),
+    mergeMethod: normalizeMergeMethod(core.getInput('merge-method').trim()),
     minimumReviewerPermission: normalizeMinimumReviewerPermission(
       core.getInput('minimum-reviewer-permission', { required: true }).trim(),
     ),
@@ -408,8 +408,12 @@ function parsePullRequestNumber(input: string | undefined): number | undefined {
 function normalizeMergeMethod(input: string): MergeMethod {
   const value = input.toLowerCase().trim();
 
-  if (value === 'cherry-pick' || value === 'fast-forward') {
-    return value;
+  if (value === '' || value === 'fast-forward') {
+    return 'fast-forward';
+  }
+
+  if (value === 'cherry-pick') {
+    return 'cherry-pick';
   }
 
   throw new Error(

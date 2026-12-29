@@ -28,6 +28,14 @@ inputs:
     description: 'Required prefix for the release pull request head branch.'
     required: false
     default: monochange/release/
+  merge-method:
+    description: 'How to update the base branch. fast-forward preserves the head commit SHA; cherry-pick replays each PR commit with -x so checks run on new SHAs while preserving commit messages and author metadata.'
+    required: false
+    default: fast-forward
+    type: choice
+    options:
+      - fast-forward
+      - cherry-pick
   cohort:
     description: 'Optional release cohort selector (a lowercase named cohort id or `default`). Leave empty for legacy literal prefix selection across all open PR pages; when set, require authoritative rolling or cut metadata (or a matching pair of both) and exact branch-component matching for that cohort, failing closed before checks, git operations, or hooks on missing, invalid, ambiguous, or mismatched metadata.'
     required: false

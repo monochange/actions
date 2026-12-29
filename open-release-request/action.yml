@@ -10,6 +10,10 @@ inputs:
     description: 'How to resolve monochange.'
     required: false
     default: 'true'
+  github-token:
+    description: 'GitHub token passed to monochange as GITHUB_TOKEN.'
+    required: false
+    default: ${{ github.token }}
   working-directory:
     description: 'Working directory to run monochange in.'
     required: false

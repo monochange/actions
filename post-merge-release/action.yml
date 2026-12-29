@@ -56,6 +56,10 @@ inputs:
   output:
     description: 'Publish result output path forwarded to publish-packages as --output when publish-packages is enabled.'
     required: false
+  format:
+    description: 'Output format forwarded to publish-packages as --format when publish-packages is enabled.'
+    required: false
+    default: 'json'
   sync-release:
     description: 'Run open-sync-request from the default branch after publishing succeeds.'
     required: false

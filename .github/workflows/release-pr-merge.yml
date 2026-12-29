@@ -48,6 +48,7 @@ jobs:
           pull-request: ${{ inputs.pull_request }}
           base-branch: main
           head-branch-prefix: monochange/release/
+          merge-method: fast-forward
           required-failing-check: release-pr-manual-merge-blocker
           minimum-reviewer-permission: admin
           comment: ${{ inputs.comment }}
@@ -59,6 +60,7 @@ jobs:
           github-token: ${{ secrets.RELEASE_PR_MERGE_TOKEN }}
           base-branch: main
           head-branch-prefix: monochange/release/
+          merge-method: fast-forward
           required-failing-check: release-pr-manual-merge-blocker
           minimum-reviewer-permission: admin
           comment: always
