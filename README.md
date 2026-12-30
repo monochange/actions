@@ -229,7 +229,8 @@ jobs:
           pull-request: ${{ inputs.pull_request }}
           base-branch: main
           head-branch-prefix: monochange/release/
-          required-failing-check: release-pr-manual-merge-blocker
+          # Explicitly empty because this repo has no blocker check job and omitting it falls back to the action default.
+          required-failing-check: ''
           minimum-reviewer-permission: 'admin'
           comment: ${{ inputs.comment }}
 
@@ -240,7 +241,8 @@ jobs:
           github-token: ${{ secrets.RELEASE_PR_MERGE_TOKEN }}
           base-branch: main
           head-branch-prefix: monochange/release/
-          required-failing-check: release-pr-manual-merge-blocker
+          # Explicitly empty because this repo has no blocker check job and omitting it falls back to the action default.
+          required-failing-check: ''
           minimum-reviewer-permission: 'admin'
           comment: always
 ```
