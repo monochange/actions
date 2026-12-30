@@ -49,7 +49,8 @@ jobs:
           base-branch: main
           head-branch-prefix: monochange/release/
           merge-method: fast-forward
-          required-failing-check: release-pr-manual-merge-blocker
+          # Explicitly empty because this repo has no blocker check job and omitting it falls back to the action default.
+          required-failing-check: ''
           minimum-reviewer-permission: admin
           comment: ${{ inputs.comment }}
 
@@ -61,6 +62,7 @@ jobs:
           base-branch: main
           head-branch-prefix: monochange/release/
           merge-method: fast-forward
-          required-failing-check: release-pr-manual-merge-blocker
+          # Explicitly empty because this repo has no blocker check job and omitting it falls back to the action default.
+          required-failing-check: ''
           minimum-reviewer-permission: admin
           comment: always
